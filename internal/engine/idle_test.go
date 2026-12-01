@@ -13,9 +13,11 @@ func TestIdleEngineReleasesProcessAndResumesLatestSettings(t *testing.T) {
 	original := procStarter
 	defer func() { procStarter = original }()
 	var starts atomic.Int32
+	started := make(chan *fakeEngine, 2)
 	procStarter = func(Options) (proc, error) {
 		starts.Add(1)
 		fake := &fakeEngine{out: make(chan string, 256), quit: make(chan struct{})}
+		started <- fake
 		p := &fakeProc{stdin: make(chan string, 64), lines: fake.out, quit: fake.quit}
 		go fake.loop(p.stdin)
 		return p, nil
@@ -38,8 +40,12 @@ func TestIdleEngineReleasesProcessAndResumesLatestSettings(t *testing.T) {
 		if starts.Load() != want {
 			t.Fatalf("进程启动次数: %d", starts.Load())
 		}
-		e.SetHashMB(64)
-		if e.HashMB() != 64 {
+		fake := <-started
+		if want == 2 && !hasCmd(fake.cmds(), "setoption name Hash value 32") {
+			t.Fatal("唤醒进程未应用休眠期间的新 Hash 参数")
+		}
+		e.SetHashMB(32)
+		if e.HashMB() != 32 {
 			t.Fatal("休眠期间丢失参数")
 		}
 	}
