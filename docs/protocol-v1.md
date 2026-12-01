@@ -301,3 +301,16 @@ go run ./tools/mockphone -url wss://127.0.0.1:9527/ws -token <令牌>
 ```
 
 wscat 亦可（若已安装）：`wscat --no-check -c wss://127.0.0.1:9527/ws`，随后手工粘贴各帧 JSON。
+
+## 可选设置确认能力（Linux / 紧凑安卓客户端）
+
+手机 `hello.caps` 携带 `engine-config-v1` 时，服务端在 welcome 后、调参后及网页调参后发送 `engine_config`。
+原客户端未声明该能力时不发送新帧，原有消息顺序与字段保持兼容。
+
+```json
+{"v":1,"t":"engine_config","engine":{"depth":24,"hash_mb":128,"threads":1,"multi_pv":1,"movetime_ms":1000},"limits":{"max_hash_mb":256,"max_threads":1}}
+```
+
+`engine` 为实际生效值；手机以此更新显示和本地档位，不能仅因发出请求就显示“已生效”。
+资源超限时先返回 `rate_limited` 中文提示，再回传实际设置，防止手机留在未被采用的档位。
+手机可依据 `limits` 收窄可选 Hash 档位；没有该能力的旧服务端继续通过 welcome 同步基础参数。

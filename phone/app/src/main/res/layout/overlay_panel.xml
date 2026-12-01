@@ -39,9 +39,7 @@
                 android:layout_weight="1" />
         </LinearLayout>
 
-        <!-- 遮挡提醒：悬浮窗盖住已定位棋盘时显示（不影响识别但挡视线，移开即消失）。
-             独立小行而非挤占状态行（2026-10-03 教训：常驻提示顶掉"运行中·用时"被判异常）；
-             GONE 态不占高，392×197dp 面板契约不受影响 -->
+        
         <TextView
             android:id="@+id/overlay_occluded"
             style="@style/OverlayState"
@@ -87,9 +85,7 @@
             android:textColor="@color/qi_ivory"
             android:visibility="gone" />
 
-        <!-- 低频小按钮 2x2：变招/悔棋/手动/路数。23dp 双行（与右列动作按钮同高）——
-             若用 28dp，"两行大字+优势+两行候选"全可见时左列约 189dp，会顶破
-             185dp 棋盘主导线；23dp 最坏约 175dp 安全收进 -->
+        
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -105,7 +101,7 @@
                     android:id="@+id/overlay_btn_change"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="21dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="2dp"
                     android:layout_weight="1"
                     android:text="变招" />
@@ -114,7 +110,7 @@
                     android:id="@+id/overlay_btn_undo"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="21dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
                     android:text="悔棋" />
@@ -130,7 +126,7 @@
                     android:id="@+id/overlay_btn_manual"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="21dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="2dp"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
@@ -140,7 +136,7 @@
                     android:id="@+id/overlay_btn_multipv"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="21dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
                     android:text="路数" />
@@ -154,9 +150,7 @@
         android:layout_height="134dp"
         android:layout_marginHorizontal="2dp" />
 
-    <!-- 右列：值芯片（深度/哈希，无描边）＋ 动作按钮（更新/停止/关闭/详情，1dp 描边）
-         按钮 23dp 高 + 2dp 间距，总高 146dp 收进棋盘高度内；
-         水平 padding 让按钮/芯片两侧各收 2dp——不顶面板圆角边框（392dp 列宽契约不动） -->
+    
     <LinearLayout
         android:id="@+id/overlay_right_column"
         android:layout_width="84dp"
@@ -181,7 +175,7 @@
             android:id="@+id/overlay_btn_turn"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="21dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="更新" />
 
@@ -189,7 +183,7 @@
             android:id="@+id/overlay_btn_pause"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="21dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:background="@drawable/overlay_action_stop_bg"
             android:text="停止" />
@@ -198,7 +192,7 @@
             android:id="@+id/overlay_btn_close"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="21dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="关闭" />
 
@@ -206,18 +200,16 @@
             android:id="@+id/overlay_btn_detail"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="21dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="详情" />
 
-        <!-- 截屏（2026-11-07）：临时撤两窗 FLAG_SECURE 让系统截屏可拍全屏，
-             10 秒后自动恢复——右列加按钮后总高 171dp 仍矮于棋盘 185dp，
-             面板整体高度不变 -->
+        
         <TextView
             android:id="@+id/overlay_btn_screenshot"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="21dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="截屏" />
 

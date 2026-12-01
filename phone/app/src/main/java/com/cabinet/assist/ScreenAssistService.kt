@@ -1939,6 +1939,7 @@ class ScreenAssistService : Service() {
             if (code == "rate_limited") {
                 RLog.w(TAG, "服务器资源限制：$message")
                 mainHandler.post {
+                    remoteErrorText = null
                     setStatus("设置未应用\n请使用服务器允许的档位")
                     android.widget.Toast.makeText(this@ScreenAssistService, message, android.widget.Toast.LENGTH_LONG).show()
                 }
