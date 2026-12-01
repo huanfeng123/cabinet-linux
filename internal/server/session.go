@@ -140,6 +140,11 @@ func (s *Server) handshake(c *Conn, ws *websocket.Conn) bool {
 		}
 		switch m := msg.(type) {
 		case *Hello:
+			for _, capability := range m.Caps {
+				if capability == settingsCapability {
+					c.configUpdates.Store(true)
+				}
+			}
 			if m.Client != "" {
 				// 设备昵称功能（协议 §4.1）：devid/name 防御性规整后随身份原子
 				// 落会话——展示字段直进控制台表格与日志落盘，不信任对端自报值
@@ -189,6 +194,7 @@ func (s *Server) handshake(c *Conn, ws *websocket.Conn) bool {
 				c.log.Warn("发送 welcome 失败", "err", err)
 				return false
 			}
+			s.sendEngineConfig(c)
 			ident := c.Identity()
 			c.log.Info("鉴权通过，会话建立", "client", ident.Client, "ver", ident.Ver, "name", ident.Name)
 			return true

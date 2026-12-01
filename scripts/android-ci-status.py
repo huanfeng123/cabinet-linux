@@ -15,6 +15,12 @@ status = {
     "run_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
     "release": "android-compact-" + os.environ["GITHUB_SHA"][:8],
 }
+logs = []
+for name in ["android-tests.log", "android-build.log"]:
+    log = Path(os.environ["RUNNER_TEMP"]) / name
+    if log.exists():
+        logs.append(log.read_text(errors="replace")[-7000:])
+status["logs"] = "\n".join(logs)[-10000:]
 path = Path(os.environ["RUNNER_TEMP"]) / "android-status.json"
 path.write_text(json.dumps(status, ensure_ascii=False), encoding="utf-8")
 git("config", "user.name", "github-actions[bot]")

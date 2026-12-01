@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 主页（连线识别指导）：瑞士式信息层级（大字 + 细线 + 留白）+ 包豪斯几何标记。
-     结构：头部 → 玻璃状态条 → 卡片01 连接电脑 → 卡片02 启动识别 → 卡片03 外观与设置 → 关于。
+     结构：头部 → 玻璃状态条 → 卡片01 连接服务器 → 卡片02 启动识别 → 卡片03 外观与设置 → 关于。
      说明性小字统一收进"关于"对话框，页面只保留操作入口。
      背景（默认墨底+细网格 / 自定义图压暗）由 AssistActivity 在代码中设置 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -98,7 +98,7 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- ============ 卡片 01：连接电脑 ============ -->
+        <!-- ============ 卡片 01：连接服务器 ============ -->
         <LinearLayout
             style="@style/Qi.Card"
             android:layout_width="match_parent"
@@ -123,7 +123,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/qi_sp_2"
                     android:layout_weight="1"
-                    android:text="连接电脑" />
+                    android:text="连接服务器" />
 
                 <TextView
                     android:id="@+id/tv_chip_conn"
@@ -144,7 +144,7 @@
                 android:paddingStart="18dp"
                 android:drawableStart="@drawable/ic_qr_scan"
                 android:drawablePadding="@dimen/qi_sp_2"
-                android:text="扫二维码连接电脑" />
+                android:text="扫二维码连接服务器" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -161,7 +161,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/qi_sp_2"
                 android:background="@drawable/home_edit"
-                android:hint="电脑地址，如 wss://192.168.1.10:9527/ws"
+                android:hint="服务器地址，如 wss://192.168.1.10:9527/ws"
                 android:inputType="textUri"
                 android:minHeight="@dimen/qi_input_h"
                 android:paddingLeft="@dimen/qi_sp_3"
@@ -176,7 +176,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/qi_sp_2"
                 android:background="@drawable/home_edit"
-                android:hint="配对令牌（电脑端配置文件 token）"
+                android:hint="配对令牌（扫码自动填入）"
                 android:inputType="text"
                 android:minHeight="@dimen/qi_input_h"
                 android:paddingLeft="@dimen/qi_sp_3"
@@ -192,7 +192,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/qi_sp_2"
                 android:background="@drawable/home_edit"
-                android:hint="设备昵称（默认取机型，电脑端列表区分多台手机）"
+                android:hint="设备昵称（默认取机型，服务器设备列表区分多台手机）"
                 android:inputType="text"
                 android:maxLength="24"
                 android:minHeight="@dimen/qi_input_h"
@@ -237,6 +237,8 @@
                 android:layout_marginTop="@dimen/qi_sp_2"
                 android:text="测试连接（无需开启录屏）" />
         </LinearLayout>
+
+        <include layout="@layout/server_project_card" />
 
         <!-- ============ 卡片 02：启动识别 ============ -->
         <LinearLayout
@@ -472,7 +474,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="点按调档；连接电脑后自动应用（0=电脑端自动分配，切回即生效）" />
+                android:text="点按调档；连接服务器后自动应用（0=电脑端自动分配，切回即生效）" />
         </LinearLayout>
 
         <!-- ============ 卡片 03：外观与设置 ============ -->

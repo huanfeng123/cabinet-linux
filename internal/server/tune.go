@@ -11,6 +11,7 @@ import (
 // onTunePersist 落盘（与 TuneEngine 面板链路同权）——手机悬浮窗"深度/哈希/
 // 路数"按钮调的参数重启后以落盘值为准。
 func (s *Server) handleSetEngine(c *Conn, m *SetEngine) {
+	defer s.broadcastEngineConfig()
 	type kv struct {
 		kind string
 		v    int
@@ -112,6 +113,7 @@ func tuneReqKey(kind string) string {
 // kind 取 "depth" / "hash" / "threads" / "multipv" / "smart"（智能思考开关，
 // 2026-11-02 仅 PC 面板；手机端协议无此字段不会下发）；返回错误消息（空串 = 成功）。
 func (s *Server) TuneEngine(kind string, v int) error {
+	defer s.broadcastEngineConfig()
 	value, message := s.normalizeTune(kind, v)
 	if message != "" {
 		s.log.Warn("资源设置被拒绝", "reason", message)

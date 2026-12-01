@@ -46,7 +46,9 @@ jobs:
           PY
       - name: 编译并运行 Android 单元测试
         working-directory: phone
-        run: bash gradlew :app:testArmv8DotprodDebugUnitTest --no-daemon --console=plain
+        run: |
+          set -o pipefail
+          bash gradlew :app:testArmv8DotprodDebugUnitTest --no-daemon --console=plain 2>&1 | tee "$RUNNER_TEMP/android-tests.log"
       - name: 注入已配置的正式签名（未配置时为测试签名）
         env:
           KEYSTORE: ${{ secrets.CABINET_KEYSTORE_B64 }}
@@ -61,7 +63,9 @@ jobs:
           CABINET_STORE_FILE: ${{ runner.temp }}/signing/release.keystore
           CABINET_STORE_PWD: ${{ secrets.CABINET_STORE_PWD }}
           CABINET_KEY_PWD: ${{ secrets.CABINET_KEY_PWD }}
-        run: bash gradlew :app:assembleArmv8DotprodRelease -PlinuxClient=true --no-daemon --console=plain
+        run: |
+          set -o pipefail
+          bash gradlew :app:assembleArmv8DotprodRelease -PlinuxClient=true --no-daemon --console=plain 2>&1 | tee "$RUNNER_TEMP/android-build.log"
       - name: 整理 ARM64 手机安装包
         run: |
           mkdir -p dist-android

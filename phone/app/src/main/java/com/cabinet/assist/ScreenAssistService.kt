@@ -35,6 +35,8 @@ import com.cabinet.assist.ui.DetailModel
 import com.cabinet.assist.ui.OverlayAction
 import com.cabinet.assist.ui.OverlayDetailView
 import com.cabinet.assist.ui.OverlayModel
+import com.cabinet.assist.ui.OverlayWindowFit
+import com.cabinet.assist.ui.OverlayCompactLayout
 import com.cabinet.assist.ui.OverlayPanelView
 import com.cabinet.assist.ui.OverlayStateKind
 import com.cabinet.assist.ui.OverlayTheme
@@ -573,6 +575,7 @@ class ScreenAssistService : Service() {
      *  2026-10-18 起默认 256M（最低档，跑大模型期间内存紧张）且**切换落盘**——
      *  PC 端 SetTunePersist 把值写回 cabinet.toml，重启保持用户上次的选择；
      *  手机本地 engineHashMB（AssistConfig）只是显示起点，以 PC 落盘值为准 */
+    @Volatile private var serverSettings = ServerSettings()
     private val hashSteps = intArrayOf(256, 512, 1024, 2048, 3072, 4096, 6144, 8192, 10240)
     /** 变招路数档位（悬浮窗按钮循环；PC 引擎 MultiPV 热改，产品钉死 1–3。
      *  协议 §4.10 校验 1–5，手机端只露 1–3——放宽产品档位改这里即可，
@@ -1802,6 +1805,17 @@ class ScreenAssistService : Service() {
             }
         }
 
+        override fun onServerSettings(settings: ServerSettings) {
+            serverSettings = settings
+            onServerEngineConfig(settings.depth, settings.hashMB, settings.moveTimeMS)
+            mainHandler.post {
+                if (settings.threads > 0) config.engineThreads = settings.threads
+                if (settings.multiPV > 0) config.engineMultiPv = settings.multiPV
+                RLog.i(TAG, "服务器设置确认：Hash=${settings.hashMB}MB，上限=${settings.maxHashMB}MB，线程=${settings.threads}")
+                postRender()
+            }
+        }
+
         override fun onEngineMetrics(state: String, depth: Int, nodes: Long, nps: Long, hashfull: Int) {
             lastMetrics = EngMetrics(state, depth, nodes, nps, hashfull)
             // PC 搜索期每条指标帧都全量重绘会造成面板持续跳动（2026-10-02 闪烁
@@ -1922,6 +1936,15 @@ class ScreenAssistService : Service() {
         }
 
         override fun onError(code: String, message: String, turnFlipLegal: Boolean, fen: String?) {
+            if (code == "rate_limited") {
+                RLog.w(TAG, "服务器资源限制：$message")
+                mainHandler.post {
+                    setStatus("设置未应用\n请使用服务器允许的档位")
+                    android.widget.Toast.makeText(this@ScreenAssistService, message, android.widget.Toast.LENGTH_LONG).show()
+                }
+                return
+            }
+
             // 迟到旧错误过滤（2026-10-02）：PC 错误帧回显触发局面，与本机当前局面
             // 不符说明是"最新覆盖"赛跑中的在途旧帧——丢弃，绝不作用于新局面（此前
             // 旧局面错误会让新局面错翻轮次或误挂"识别异常"）。旧 PC 不带 fen 时为
@@ -2035,30 +2058,48 @@ class ScreenAssistService : Service() {
      * HUD 停摆但识别/上行照跑（服务存活、数据仍新鲜），授权恢复后下一次
      * 渲染自动重建。
      */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val area = OverlayWindowFit.available(this)
+        overlayPanel?.let { panel ->
+            overlayParams?.let { params ->
+                params.width = OverlayCompactLayout.apply(panel, area.first)
+                windowManager?.let { wm -> OverlayWindowFit.fit(panel, params, wm) }
+                panel.post { windowManager?.let { OverlayWindowFit.fit(panel, params, it) } }
+            }
+        }
+        detailView?.let { view ->
+            detailParams?.let { params ->
+                params.width = minOf(view.dp(268), (area.first - view.dp(16)).coerceAtLeast(1))
+                val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                OverlayWindowFit.fit(view, params, wm)
+                view.post { OverlayWindowFit.fit(view, params, wm) }
+            }
+        }
+    }
+
     private fun ensureOverlay(): OverlayPanelView? {
         if (overlayPanel != null) return overlayPanel
         if (!android.provider.Settings.canDrawOverlays(this)) return null
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val panel = OverlayPanelView(this)
         val dm = screenMetrics()
-        // 面板固定尺寸（关闭自适应）：总宽 392dp（6+114+4+171+2+90+6），
-        // 高约 197dp（棋盘 185 主导）；三列比例与 346dp 基准一致（114:171:90 = 100:150:78）
-        val panelW = panel.dp(392)
-        val panelH = panel.dp(197)
+        val area = OverlayWindowFit.available(this)
+        val panelW = OverlayCompactLayout.apply(panel, area.first)
+        val panelH = panel.dp(178)
         val (px0, py0) = config.overlayPos
         // 默认位置：屏幕底部中央的空白区（多数象棋 App 棋盘下方有空余区域；
         // 不遮挡棋盘 => 平时无需为抓帧隐藏面板，完全无闪烁）
         // 持久化位置按旧面板宽度归一化，面板加宽/加高后可能整体出屏 => 钳回屏内
         val x = (if (px0 < 0) (dm.widthPixels - panelW) / 2 else (px0 * dm.widthPixels).toInt())
-            .coerceIn(0, max(0, dm.widthPixels - panelW))
+            .coerceIn(0, max(0, area.first - panelW))
         val y = (if (py0 < 0) dm.heightPixels - panelH else (py0 * dm.heightPixels).toInt())
-            .coerceIn(0, max(0, dm.heightPixels - panelH))
+            .coerceIn(0, max(0, area.second - panelH))
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            panelW,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 (if (!BENCH_DISABLE_SECURE) WindowManager.LayoutParams.FLAG_SECURE else 0),
                 PixelFormat.TRANSLUCENT
         ).apply {
@@ -2103,11 +2144,12 @@ class ScreenAssistService : Service() {
         }
         // 入场动效：淡入 + 1.02→1 缩放（150ms；只做出现提示，禁持续动画/循环光效）
         panel.alpha = 0f
-        panel.scaleX = 1.02f
-        panel.scaleY = 1.02f
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start()
+        panel.animate().alpha(1f).setDuration(150).start()
         // attach 后再应用一次主题（同详情窗：attach 前设置在悬浮窗上不生效）
-        panel.post { panel.applyTheme(OverlayTheme.fromKey(config.overlayTheme)) }
+        panel.post {
+ panel.applyTheme(OverlayTheme.fromKey(config.overlayTheme))
+ OverlayWindowFit.fit(panel, params, wm)
+ }
         overlayPanel = panel
         overlayParams = params
         windowManager = wm
@@ -2188,12 +2230,12 @@ class ScreenAssistService : Service() {
                     val next = nextStepValue(moveTimeSteps, config.engineMoveTimeMs)
                     config.engineMoveTimeMs = next
                     remote?.sendSetEngine(null, null, movetimeMS = next)
-                    setStatus("思考 → 时间制 ${moveTimeChipText(next)}（已生效）")
+                    setStatus("思考 → 时间制 ${moveTimeChipText(next)}（已发送，服务器确认后生效）")
                 } else {
                     val next = nextStepValue(depthSteps, config.engineDepth)
                     config.engineDepth = next
                     remote?.sendSetEngine(next, null)
-                    setStatus("思考 → 深度制 $next 层（已生效）")
+                    setStatus("思考 → 深度制 $next 层（已发送，服务器确认后生效）")
                 }
                 postRender()
             }
@@ -2206,12 +2248,12 @@ class ScreenAssistService : Service() {
                     lastThinkTimeMs = config.engineMoveTimeMs
                     config.engineMoveTimeMs = 0
                     remote?.sendSetEngine(config.engineDepth, null, movetimeMS = 0)
-                    setStatus("思考 → 深度制 ${config.engineDepth} 层（已生效）")
+                    setStatus("思考 → 深度制 ${config.engineDepth} 层（已发送，服务器确认后生效）")
                 } else {
                     val ms = if (lastThinkTimeMs > 0) lastThinkTimeMs else 3000
                     config.engineMoveTimeMs = ms
                     remote?.sendSetEngine(null, null, movetimeMS = ms)
-                    setStatus("思考 → 时间制 ${moveTimeChipText(ms)}（已生效）")
+                    setStatus("思考 → 时间制 ${moveTimeChipText(ms)}（已发送，服务器确认后生效）")
                 }
                 postRender()
             }
@@ -2220,10 +2262,12 @@ class ScreenAssistService : Service() {
                 // 本机 engineHashMB 只是显示起点，以 PC 落盘值为准（档位注释见 hashSteps）。
                 // 2026-10-20 起 PC 空闲时也立即冲刷 setoption（此前无搜索可搭车时
                 // 引擎毫无动作），全场景即时生效
-                val next = nextStepValue(hashSteps, config.engineHashMB)
+                val choices = if (serverSettings.maxHashMB > 0) serverSettings.hashChoices() else hashSteps
+                if (choices.isEmpty()) { setStatus("服务器未提供可用 Hash 档位"); return }
+                val next = nextStepValue(choices, config.engineHashMB)
                 config.engineHashMB = next
                 remote?.sendSetEngine(null, next)
-                setStatus("电脑引擎 Hash → ${hashShort(next)}\n（已生效）")
+                setStatus("电脑引擎 Hash → ${hashShort(next)}\n（已发送，服务器确认后生效）")
                 postRender()
             }
             OverlayAction.CYCLE_MULTI_PV -> {
@@ -2234,7 +2278,7 @@ class ScreenAssistService : Service() {
                 val next = nextStepValue(multiPvSteps, config.engineMultiPv)
                 config.engineMultiPv = next
                 remote?.sendSetEngine(null, null, multiPV = next)
-                setStatus("变招路数 → $next\n（已生效）")
+                setStatus("变招路数 → $next\n（已发送，服务器确认后生效）")
                 postRender()
             }
             OverlayAction.TOGGLE_DETAIL -> {
@@ -2930,13 +2974,7 @@ class ScreenAssistService : Service() {
     private fun hashLabel(): String? =
         if (remote == null) null else hashShort(config.engineHashMB)
 
-    private fun hashShort(mb: Int): String = when {
-        // 1024 的整数倍一律 g 显示（welcome 同步来的 PC 实际值可能不在档位表内）
-        mb == 256 -> "0.25g"
-        mb == 512 -> "0.5g"
-        mb >= 1024 && mb % 1024 == 0 -> "${mb / 1024}g"
-        else -> "${mb}m"
-    }
+    private fun hashShort(mb: Int): String = compactHashLabel(mb)
 
     /** 引擎状态中文（详情窗显示） */
     private fun engineStateText(s: String): String = when (s) {
@@ -2975,8 +3013,9 @@ class ScreenAssistService : Service() {
             // 窗口估算值（仅默认落位/钳制用，窗口本体 WRAP_CONTENT）：
             // 宽 = 锚定行 260dp + 根 padding 28dp；高 = 三行结构堆叠（2026-10-18
             // 详情窗重构"美观且占地少"：大字/状态同行、指标单行、来源/胜率同行）
-            val w = v.dp(288)
-            val h = v.dp(96)
+            val area = OverlayWindowFit.available(this)
+            val w = minOf(v.dp(268), (area.first - v.dp(16)).coerceAtLeast(1))
+            val h = v.dp(108)
             val (nx, ny) = config.overlayDetailPos
             // 默认位置（用户从未拖过，nx<0）：详情窗创建必在首次棋盘确认后
             // （detailAutoShown 门槛），此时 sessionGrid 可用——优先把窗落在
@@ -3003,11 +3042,11 @@ class ScreenAssistService : Service() {
                 }
             }
             val x = (if (nx < 0) defX else (nx * dm.widthPixels).toInt())
-                .coerceIn(0, max(0, dm.widthPixels - w))
+                .coerceIn(0, max(0, area.first - w))
             val y = (if (ny < 0) defY else (ny * dm.heightPixels).toInt())
-                .coerceIn(0, max(0, dm.heightPixels - h))
+                .coerceIn(0, max(0, area.second - h))
             val p = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                w,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -3031,12 +3070,13 @@ class ScreenAssistService : Service() {
             wm.addView(v, p)
             // 与主面板同款入场动效（150ms 淡入 + 微缩放）
             v.alpha = 0f
-            v.scaleX = 1.02f
-            v.scaleY = 1.02f
-            v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start()
+            v.animate().alpha(1f).setDuration(150).start()
             // attach 后再应用一次主题：实测 attach 前设置的背景/文字色在部分
             // 悬浮窗路径上不生效（XML inflate 色残留），attach 后设置才可靠
-            v.post { v.applyTheme(OverlayTheme.fromKey(config.overlayTheme)) }
+            v.post {
+ v.applyTheme(OverlayTheme.fromKey(config.overlayTheme))
+ OverlayWindowFit.fit(v, p, wm)
+ }
             detailParams = p
             detailView = v
             // 详情窗入屏可能新增/解除遮挡：即时重算，不等下一 tick

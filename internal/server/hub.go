@@ -17,6 +17,7 @@ import (
 // Conn 一条已完成 upgrade 的 WebSocket 连接的会话包装。
 // M0 仅维护标识与写锁；多手机隔离/排队（session 模块）在 M1 细化。
 type Conn struct {
+	configUpdates atomic.Bool
 	// ID 会话标识（welcome 的 session_id），16 hex 字符
 	ID string
 	// ws 底层连接

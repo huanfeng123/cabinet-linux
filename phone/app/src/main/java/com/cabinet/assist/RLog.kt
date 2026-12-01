@@ -25,6 +25,10 @@ object RLog {
     private const val MAX_QUEUE = 400
 
     private val queue = ArrayDeque<String>()
+    private val history = ArrayDeque<String>()
+
+    /** 本地查看不消费上报队列，断线时也保留最近诊断。 */
+    fun snapshot(): List<String> = synchronized(queue) { history.toList() }
     /** 因队列满被丢弃的行数累计（发送方经 [takeDropped] 取走补报，让 PC 端知道有缺口） */
     private var droppedCount = 0L
 
@@ -69,13 +73,14 @@ object RLog {
 
     private fun log(priority: Int, tag: String, msg: String, tr: Throwable? = null) {
         // logcat 照常：线上排查与 AS Logcat 窗口不受影响
-        if (tr != null) Log.println(priority, tag, "$msg\n${Log.getStackTraceString(tr)}")
-        else Log.println(priority, tag, msg)
+        val safe = DiagnosticText.redact(msg)
+        if (tr != null) Log.println(priority, tag, "$safe\n${DiagnosticText.redact(Log.getStackTraceString(tr))}")
+        else Log.println(priority, tag, safe)
         val level = when (priority) {
             Log.VERBOSE -> "V"; Log.DEBUG -> "D"; Log.INFO -> "I"
             Log.WARN -> "W"; else -> "E"
         }
-        val full = if (tr != null) "$msg | ${tr.javaClass.simpleName}: ${tr.message}" else msg
+        val full = DiagnosticText.redact(if (tr != null) "$safe | ${tr.javaClass.simpleName}: ${tr.message}" else safe)
         // 时间戳格式化在锁外：SimpleDateFormat 非线程安全（JVM 明文档），log 被
         // worker/OkHttp/主线程并发调用——线程本地实例各格式化各的，串行化只留给
         // 队列操作
@@ -86,6 +91,8 @@ object RLog {
                 droppedCount++
             }
             queue.addLast(line)
+            if (history.size >= 200) history.removeFirst()
+            history.addLast(line)
         }
     }
 }

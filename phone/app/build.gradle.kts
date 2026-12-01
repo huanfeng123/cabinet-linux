@@ -3,6 +3,7 @@
 // import 须在 plugins 块之前（Kotlin 脚本规则）；java.time 全限定写法会被
 // Gradle 的 java 扩展名遮蔽（Unresolved reference），必须显式 import。
 import java.io.File
+import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Properties
@@ -62,11 +63,13 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.cabinet"
+        val linuxClient = providers.gradleProperty("linuxClient").orNull == "true"
+        applicationId = if (linuxClient) "com.cabinet.linux" else "com.cabinet"
+        manifestPlaceholders["cabinetLabel"] = if (linuxClient) "内阁 Linux" else "@string/app_name"
         minSdk = 26
         targetSdk = 34
         versionCode = gitCommitCount
-        versionName = gitVersionName
+        versionName = if (linuxClient) "$gitVersionName-linux-compact" else gitVersionName
     }
 
     // 交付变体通道：对齐主工程 Cabinet 交付惯例（assembleArmv8DotprodRelease）。
@@ -183,4 +186,9 @@ tasks.register<Copy>("archiveArmv8DotprodReleaseApk") {
             "cabinet_${apkArchiveDate}_vc${gitCommitCount}_${abi}.apk"
         } ?: fileName
     }
+}
+
+// 云端单元测试进程超时上限。
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    timeout.set(Duration.ofSeconds(60))
 }

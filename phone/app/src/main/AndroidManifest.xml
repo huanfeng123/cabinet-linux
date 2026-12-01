@@ -18,7 +18,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${cabinetLabel}"
         android:theme="@style/Theme.Cabinet.Assist">
 
         <!-- zxing 扫码页：库默认横屏，改为竖屏更符合本应用使用习惯 -->

@@ -64,12 +64,13 @@ type EngineTuner interface {
 
 // Server 内阁 WSS 服务端：握手 + 鉴权 + 引擎桥 + 桔库集成。
 type Server struct {
-	tunePolicy func(string, int) (int, string)
-	cfg        *config.Config
-	log        *slog.Logger
-	hub        *Hub
-	cert       tls.Certificate
-	eng        EngineBridge // 可为 nil（引擎未启用，退化为 M0 echo 行为）
+	resourceHints ResourceHints
+	tunePolicy    func(string, int) (int, string)
+	cfg           *config.Config
+	log           *slog.Logger
+	hub           *Hub
+	cert          tls.Certificate
+	eng           EngineBridge // 可为 nil（引擎未启用，退化为 M0 echo 行为）
 
 	// book 当前桔库集合（atomic：热加载可随时整体替换）
 	book atomic.Value // *book.Store

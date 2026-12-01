@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ServerSettingsTest {
+    @Test fun `小内存档使用清楚而紧凑的单位`() {
+        assertEquals("128M", compactHashLabel(128))
+        assertEquals("256M", compactHashLabel(256))
+        assertEquals("1G", compactHashLabel(1024))
+    }
     @Test fun `手机只提供服务器预算内的 Hash 档位`() {
         val settings = ServerSettings(maxHashMB = 256)
         assertArrayEquals(intArrayOf(32, 64, 128, 256), settings.hashChoices())

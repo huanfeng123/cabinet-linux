@@ -199,6 +199,7 @@ class OverlayDetailView @JvmOverloads constructor(
             if (dragging && p != null) {
                 p.x = startX + (ev.rawX - downX).toInt()
                 p.y = startY + (ev.rawY - downY).toInt()
+                OverlayWindowFit.clamp(this, p)
                 wm?.updateViewLayout(this, p)
                 return true
             }

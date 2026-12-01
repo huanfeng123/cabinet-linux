@@ -142,6 +142,7 @@ class AssistActivity : AppCompatActivity() {
             try {
                 saveScaledBackground(uri)
                 applyBackground()
+        ProjectLinks.attach(this)
                 runOnUiThread {
                     Toast.makeText(this, "主页背景已更新", Toast.LENGTH_SHORT).show()
                 }
@@ -412,14 +413,14 @@ class AssistActivity : AppCompatActivity() {
      * 创建），配对失败的用户会把三步授权全白做一遍。收到 welcome 即判成功并
      * 显示 PC 引擎状态；验证完立即 stop，与运行中识别服务的连接完全独立。
      * 四种终态：welcome（成功）/ onConnectError（原因中文可读）/ onError
-     * （电脑端返回错误）/ 10s 超时。
+     * （服务器返回提示）/ 10s 超时。
      */
     private fun testConnection() {
         if (testClient != null) return // 防重入：测试中再点无效
         val url = etServerUrl.text.toString().trim()
         val token = etServerToken.text.toString().trim()
         if (url.isEmpty() || token.isEmpty()) {
-            Toast.makeText(this, "请先填写电脑地址与配对令牌", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "请先填写服务器地址与配对令牌", Toast.LENGTH_SHORT).show()
             return
         }
         btnTestConnect?.isEnabled = false
@@ -433,10 +434,10 @@ class AssistActivity : AppCompatActivity() {
             override fun onEngineState(state: String) {
                 // welcome 到手 = TCP/TLS/令牌/指纹全部验证通过
                 val eng = when (state) {
-                    "ready" -> "电脑引擎就绪"
-                    "loading" -> "电脑引擎加载中"
-                    "error" -> "⚠电脑引擎异常（查看电脑端日志）"
-                    else -> "电脑端未启用引擎"
+                    "ready" -> "服务器引擎就绪"
+                    "loading" -> "服务器引擎加载中"
+                    "error" -> "⚠服务器引擎异常，请查看网页后台诊断"
+                    else -> "服务器未启用引擎"
                 }
                 finishTest("连接成功！$eng", ok = true)
             }
@@ -445,7 +446,7 @@ class AssistActivity : AppCompatActivity() {
             override fun onEngineMetrics(state: String, depth: Int, nodes: Long, nps: Long, hashfull: Int) {}
             override fun onSearchSettled() {}
             override fun onError(code: String, message: String, turnFlipLegal: Boolean, fen: String?) {
-                finishTest("电脑端返回错误：$message", ok = false)
+                finishTest("服务器返回提示：$message", ok = false)
             }
         }
         testClient = RemoteAnalysisClient(url, token, listener, certFingerprint = fingerprint,
@@ -468,8 +469,7 @@ class AssistActivity : AppCompatActivity() {
     }
 
     private val testTimeoutRunnable = Runnable { finishTest(
-        "连接超时：电脑 IP 不可达，或电脑端防火墙未放行 " +
-            "${RemoteAnalysisClient.PORT_HINT}（电脑端运行 allow-9527.bat 放行）",
+        "连接超时：请检查服务器地址、网络和 TCP ${RemoteAnalysisClient.PORT_HINT} 端口，或重新扫描后台配对二维码。",
         ok = false) }
 
     // ==================== 免责声明 / 关于 ====================
@@ -505,10 +505,12 @@ class AssistActivity : AppCompatActivity() {
             .setMessage(
                 "内阁（手机端）v${BuildConfig.VERSION_NAME}\n\n" +
                     "【功能说明】识别其他象棋 App 的画面，分析在电脑端\"内阁\"完成，悬浮窗给出走法建议。本功能只识别、只提示，不会自动走子（无无障碍服务、无点击注入）。\n\n" +
-                    "【连接提示】推荐点击\"扫二维码连接电脑\"，扫描电脑端控制台『②连接』区（或托盘菜单\"连接二维码\"）显示的二维码，自动填入电脑地址与配对令牌。\n\n" +
+                    "【自建服务器】${com.cabinet.assist.ProjectInfo.DESCRIPTION}\n\n" +
+                    "【连接提示】在网页后台生成配对二维码，使用本应用扫一扫，自动填入服务器地址、令牌和证书指纹。\n\n" +
                     "【使用步骤】① 授予悬浮窗权限 → ② 允许通知 → ③ 授权录屏并启动 → ④ 切到任意象棋 App 对局界面即可——自动找棋盘、自动识别方向，悬浮窗实时给出我方建议。\n\n" +
                     "【合规声明】本功能仅通过系统录屏授权做画面识别并显示走法建议，属于象棋学习辅助工具，仅供学习研究。不包含自动走子、触摸注入、无障碍服务、Root/Xposed 或读取其他应用数据；对局中的所有着法均由玩家手动操作。"
             )
+            .setNeutralButton("GitHub 与部署教程") { _, _ -> ProjectLinks.open(this) }
             .setPositiveButton("关闭", null)
             .show()
     }

@@ -48,6 +48,7 @@ func assemble(ctx context.Context, cfg *config.Config) (*application, error) {
 	}
 	a.srv = server.New(cfg, cert, slog.Default(), bridge)
 	a.srv.SetTunePolicy(budget.Normalize)
+	a.srv.SetResourceHints(budget.MaxHashMB, budget.MaxThreads)
 	if err = a.attachStore(); err != nil {
 		return nil, err
 	}

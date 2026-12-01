@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ style="@style/Qi.Card" android:layout_width="match_parent" android:layout_height="wrap_content"
+ android:layout_marginTop="@dimen/qi_sp_3" android:orientation="vertical">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="支持自建 Linux 分析服务器" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/qi_ivory"/>
+ <TextView android:id="@+id/tv_project_description" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textSize="13sp" android:lineSpacingExtra="3dp" android:textColor="@color/qi_muted"/>
+ <Button android:id="@+id/btn_project_github" style="@style/Qi.Button.Secondary" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="12dp" android:text="GitHub 项目与部署教程"/>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="github.com/huanfeng123/cabinet-linux" android:textSize="11sp" android:textIsSelectable="true" android:textColor="@color/qi_muted"/>
+ <Button android:id="@+id/btn_diagnostic_logs" style="@style/Qi.Button.Secondary" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="10dp" android:text="查看 / 分享诊断日志"/>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="只保留最近日志；配对令牌与认证信息会自动隐藏。" android:textSize="11sp" android:textColor="@color/qi_muted"/>
+</LinearLayout>

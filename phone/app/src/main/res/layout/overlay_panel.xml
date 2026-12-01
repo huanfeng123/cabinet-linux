@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 悬浮窗主面板（392×197dp 工程契约不变）：
-     左列 = 结构化 HUD（状态行 → 主状态大字 → 优势 → 细线 → 候选 + 点阵 → 三按钮），
-     中列 = 迷你棋盘（171×185dp，几何与 OverlayChessView 一致），
-     右列 = 值芯片（深度/哈希）＋ 动作按钮（更新/停止/关闭/详情）两级分权。
-     列宽 114/171/90 与内外距（6+114+2+2+171+2+90+6）不得改动——ScreenAssistService
-     按 392dp 计算默认位置与遮挡判定 -->
+<!-- 紧凑三列，窗口宽度与棋盘大小由 OverlayGeometry 按可用屏幕计算。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/overlay_root"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/overlay_bg"
     android:clickable="true"
     android:focusable="true"
     android:orientation="horizontal"
-    android:padding="6dp">
+    android:padding="5dp">
 
     <!-- 左列：状态行 + 主状态大字 + 优势 + 候选（1 秒读清，其余全部降噪） -->
     <LinearLayout
-        android:layout_width="114dp"
+        android:id="@+id/overlay_left_column"
+        android:layout_width="102dp"
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
@@ -109,7 +105,7 @@
                     android:id="@+id/overlay_btn_change"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="23dp"
+                    android:layout_height="21dp"
                     android:layout_marginEnd="2dp"
                     android:layout_weight="1"
                     android:text="变招" />
@@ -118,7 +114,7 @@
                     android:id="@+id/overlay_btn_undo"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="23dp"
+                    android:layout_height="21dp"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
                     android:text="悔棋" />
@@ -134,7 +130,7 @@
                     android:id="@+id/overlay_btn_manual"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="23dp"
+                    android:layout_height="21dp"
                     android:layout_marginEnd="2dp"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
@@ -144,7 +140,7 @@
                     android:id="@+id/overlay_btn_multipv"
                     style="@style/OverlayAction"
                     android:layout_width="0dp"
-                    android:layout_height="23dp"
+                    android:layout_height="21dp"
                     android:layout_weight="1"
                     android:paddingHorizontal="0dp"
                     android:text="路数" />
@@ -154,15 +150,16 @@
 
     <com.cabinet.assist.ui.OverlayChessView
         android:id="@+id/overlay_chess"
-        android:layout_width="171dp"
-        android:layout_height="185dp"
+        android:layout_width="124dp"
+        android:layout_height="134dp"
         android:layout_marginHorizontal="2dp" />
 
     <!-- 右列：值芯片（深度/哈希，无描边）＋ 动作按钮（更新/停止/关闭/详情，1dp 描边）
          按钮 23dp 高 + 2dp 间距，总高 146dp 收进棋盘高度内；
          水平 padding 让按钮/芯片两侧各收 2dp——不顶面板圆角边框（392dp 列宽契约不动） -->
     <LinearLayout
-        android:layout_width="90dp"
+        android:id="@+id/overlay_right_column"
+        android:layout_width="84dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="2dp"
         android:orientation="vertical"
@@ -184,7 +181,7 @@
             android:id="@+id/overlay_btn_turn"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="23dp"
+            android:layout_height="21dp"
             android:layout_marginTop="2dp"
             android:text="更新" />
 
@@ -192,7 +189,7 @@
             android:id="@+id/overlay_btn_pause"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="23dp"
+            android:layout_height="21dp"
             android:layout_marginTop="2dp"
             android:background="@drawable/overlay_action_stop_bg"
             android:text="停止" />
@@ -201,7 +198,7 @@
             android:id="@+id/overlay_btn_close"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="23dp"
+            android:layout_height="21dp"
             android:layout_marginTop="2dp"
             android:text="关闭" />
 
@@ -209,7 +206,7 @@
             android:id="@+id/overlay_btn_detail"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="23dp"
+            android:layout_height="21dp"
             android:layout_marginTop="2dp"
             android:text="详情" />
 
@@ -220,7 +217,7 @@
             android:id="@+id/overlay_btn_screenshot"
             style="@style/OverlayAction"
             android:layout_width="match_parent"
-            android:layout_height="23dp"
+            android:layout_height="21dp"
             android:layout_marginTop="2dp"
             android:text="截屏" />
 

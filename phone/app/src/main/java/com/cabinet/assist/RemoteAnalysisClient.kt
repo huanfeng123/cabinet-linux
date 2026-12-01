@@ -77,6 +77,9 @@ class RemoteAnalysisClient(
          * 出现"手机 0.25g / 电脑 2048"的脱节——2026-10-02 用户反馈）。
          */
         fun onServerEngineConfig(depth: Int, hashMB: Int, movetimeMS: Int?)
+        fun onServerSettings(settings: ServerSettings) {
+            onServerEngineConfig(settings.depth, settings.hashMB, settings.moveTimeMS)
+        }
         /** 收到建议（source="book:库名"/"cloud:域名"/"endgame:域名" 或 "engine"；分数为红方视角，可为空=库命中） */
         fun onSuggestion(sug: RemoteSuggestion)
         /** 引擎实时指标（带指标的 status 帧，搜索中 500ms 节流） */
@@ -479,7 +482,7 @@ class RemoteAnalysisClient(
                 val hello = JSONObject().apply {
                     put("v", PROTO_VERSION); put("t", "hello")
                     put("client", CLIENT_NAME); put("ver", com.cabinet.BuildConfig.VERSION_NAME)
-                    put("caps", org.json.JSONArray().put(CAP_V1))
+                    put("caps", org.json.JSONArray().put(CAP_V1).put("engine-config-v1"))
                     // 设备昵称功能（协议 §4.1）：自报 devid/name 供 PC 设备列表区分
                     // 多台手机；空值不携带（与旧端 hello 字节形态一致，§7 宽容语义）
                     if (deviceName.isNotEmpty()) put("name", deviceName)
@@ -508,6 +511,17 @@ class RemoteAnalysisClient(
                 netHandler.removeCallbacks(pingRunnable)
                 netHandler.post(pingRunnable)
                 lastPositionFen?.let { sendPosition(it, lastPositionForce, myRed = lastPositionMyRed, multiPvOnce = lastPositionMultiPvOnce, manual = lastPositionManual) }
+            }
+            "engine_config" -> {
+                val engine = m.optJSONObject("engine") ?: return
+                val limits = m.optJSONObject("limits")
+                listener.onServerSettings(ServerSettings(
+                    depth = engine.optInt("depth"), hashMB = engine.optInt("hash_mb"),
+                    threads = engine.optInt("threads"), multiPV = engine.optInt("multi_pv"),
+                    moveTimeMS = engine.optInt("movetime_ms").takeIf { engine.has("movetime_ms") },
+                    maxHashMB = limits?.optInt("max_hash_mb") ?: 0,
+                    maxThreads = limits?.optInt("max_threads") ?: 0,
+                ))
             }
             "suggestion" -> {
                 // 建议回包时刻（真机基准脚本用它对齐"走子→建议刷新"的端到端时间差）
