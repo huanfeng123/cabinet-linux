@@ -193,4 +193,5 @@ tasks.register<Copy>("archiveArmv8DotprodReleaseApk") {
 // 云端单元测试进程超时上限。
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     timeout.set(Duration.ofSeconds(60))
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
 }
