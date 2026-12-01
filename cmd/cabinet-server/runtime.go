@@ -11,21 +11,28 @@ import (
 	"cabinet/internal/config"
 	"cabinet/internal/engine"
 	"cabinet/internal/library"
+	"cabinet/internal/maintenance"
 	"cabinet/internal/server"
 	"cabinet/internal/store"
 )
 
 type application struct {
-	cfg     *config.Config
-	srv     *server.Server
-	eng     *engine.Engine
-	db      *store.Store
-	lib     *library.Manager
-	workers sync.WaitGroup
+	cfg                  *config.Config
+	srv                  *server.Server
+	eng                  *engine.Engine
+	db                   *store.Store
+	lib                  *library.Manager
+	workers              sync.WaitGroup
+	configMu             sync.Mutex
+	dataRoot, configFile string
+	bookDir              string
+	bookMu               sync.Mutex
+	engCancel            context.CancelFunc
+	maintenance          *maintenance.Manager
 }
 
 func assemble(ctx context.Context, cfg *config.Config) (*application, error) {
-	a := &application{cfg: cfg}
+	a := &application{cfg: cfg, bookDir: cfg.Library.BooksDir}
 	var bridge server.EngineBridge
 	if cfg.Engine.Enable {
 		if _, err := os.Stat(cfg.Engine.Path); err != nil {
@@ -40,6 +47,7 @@ func assemble(ctx context.Context, cfg *config.Config) (*application, error) {
 		return nil, err
 	}
 	a.srv = server.New(cfg, cert, slog.Default(), bridge)
+	a.srv.SetTunePolicy(budget.Normalize)
 	if err = a.attachStore(); err != nil {
 		return nil, err
 	}
@@ -59,7 +67,9 @@ func assemble(ctx context.Context, cfg *config.Config) (*application, error) {
 		}
 	}()
 	if a.eng != nil {
-		go a.eng.Run(ctx)
+		engCtx, stop := context.WithCancel(ctx)
+		a.engCancel = stop
+		go a.eng.Run(engCtx)
 	}
 	return a, nil
 }
@@ -88,6 +98,9 @@ func (a *application) attachStore() error {
 
 func (a *application) close(cancel context.CancelFunc) {
 	cancel()
+	if a.maintenance != nil {
+		a.maintenance.Close()
+	}
 	if a.eng != nil {
 		select {
 		case <-a.eng.Done():

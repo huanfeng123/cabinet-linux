@@ -1552,16 +1552,13 @@ func waitPVReq(t *testing.T, fb *fakeBridge, want int) {
 	}
 }
 
-// waitRepAvoidClear 等待 repAvoid 状态机清障（pump 单 goroutine 专属字段，
-// 测试只读断言；门禁 go test 不带 -race）。
-func waitRepAvoidClear(t *testing.T, srv *Server) {
+// waitRepAvoidClear 使用协议收束帧同步，不跨 goroutine 读取 pump 专用字段。
+func waitRepAvoidClear(t *testing.T, ws *websocket.Conn) {
 	t.Helper()
-	deadline := time.After(2 * time.Second)
-	for srv.repAvoidFen != "" {
-		select {
-		case <-deadline:
-			t.Fatalf("repAvoid 未清障: %q", srv.repAvoidFen)
-		case <-time.After(10 * time.Millisecond):
+	for {
+		msg := recv(t, ws, "搜索收束")
+		if st, ok := msg.(*Status); ok && st.Engine.Depth == 0 && st.Engine.Nodes == 0 {
+			return
 		}
 	}
 }
@@ -1626,7 +1623,7 @@ func TestServer_RepAvoidAlternativeResearched(t *testing.T) {
 		return g.BestMove == "b2e2" && g.Multipv == 2 && !g.RepRisk
 	})
 	_ = sug3
-	waitRepAvoidClear(t, srv)
+	waitRepAvoidClear(t, ws)
 
 	// 状态已清：后续同局面普通终值照常下发，不得再次触发重搜
 	fb.emit(engine.Event{Kind: engine.EventBestmove, Result: &engine.Result{
@@ -1699,7 +1696,7 @@ func TestServer_RepAvoidAllLinesRepeat(t *testing.T) {
 		return g.BestMove == "h2e2" && g.RepRisk && g.Multipv == 1
 	})
 	_ = sug2
-	waitRepAvoidClear(t, srv)
+	waitRepAvoidClear(t, ws)
 	fb.mu.Lock()
 	n := len(fb.pvReqs)
 	fb.mu.Unlock()
@@ -1763,7 +1760,7 @@ func TestServer_RepAvoidLazyCancelledByMove(t *testing.T) {
 	_ = recvSuggestion(t, ws, "新局面终值", func(g *Suggestion) bool {
 		return g.Fen == fen2 && g.BestMove == "b0c2" && !g.RepRisk
 	})
-	waitRepAvoidClear(t, srv)
+	waitRepAvoidClear(t, ws)
 
 	// 原窗口早已过点：重搜不得发起（快节奏走子零打扰）
 	time.Sleep(500 * time.Millisecond)

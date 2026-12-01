@@ -34,7 +34,7 @@ CGO_ENABLED=0 go build -o dist/cabinet-server ./cmd/cabinet-server
 只需要放行 TCP 9527、9528。后台与 WSS 使用同一持久化证书。
 反向代理终止 TLS 时会改变安卓看到的证书，不能直接沿用该二维码；默认直接连接服务端 TLS。
 二维码和密码不要公开；证书、配置、密码与数据库均保存在数据目录，不应提交 Git。
-网页首版提供二维码及状态查询，算力继续使用原安卓悬浮窗调整，修改自动保存。
+网页提供实时状态、安全调参和维护功能；原安卓悬浮窗调参同样有效，修改自动保存。
 
 ## Docker 后台运行
 
@@ -44,7 +44,7 @@ cd deploy
 CABINET_PUBLIC_URL=wss://服务器IP:9527/ws docker compose up -d --build
 ```
 
-容器默认设置 512MB 内存上限和 1 CPU。不要在这个限额下选择大 Hash 档位。
+容器默认设置 512MB 内存上限和 1 CPU。服务端会根据该限额计算安全档位，超限设置会被拒绝。
 用 `docker compose logs --tail=100` 查看日志；`docker compose restart` 重启。
 重启策略 `unless-stopped` 保持后台运行，Docker 随系统启动时自动恢复。
 备份整个数据目录，尤其是 `cert/`、配置和管理密码；不要重建证书，否则手机需重新扫码。
@@ -58,3 +58,37 @@ go vet ./cmd/cabinet-server ./internal/webadmin
 ```
 
 软件测试涵盖协议、扫码载荷、管理鉴权、凭据稳定与调参持久化；真机录屏识别仍需安卓手机实测。
+
+## 资源保护与新版后台
+
+服务以宿主机内存和 cgroup v1/v2 内存上限的较小值计算预算，并读取 cgroup v2 CPU 配额。
+Hash 至多使用一半预算，同时为模型和服务保留空间；线程也受 CPU 与内存预算约束。
+例如 512MB 容器最多选择 256MB Hash、1 CPU 配额最多 1 线程。自动档转换成安全值，不再回落到原桌面端的 2GB Hash。
+启动时发现旧配置超过预算会恢复安全档位并保存；手机和网页调参共用同一校验，超限不应用、不落盘。
+原安卓客户端会显示中文资源提示，不触发棋盘识别自愈；手机按钮本地显示可能暂时保留选中的档位，后台显示实际生效值，重连会重新同步。
+
+后台提供资源状态、手机连接、调参、OBK 导入启停、官方引擎版本检查与配套更新/回退。
+OBK 单文件最多 64MB；校验表结构后安装，同名更新保留一份备份。库需自行合法获取，没有默认捆绑开局库。
+官方更新串行、流式下载，下载失败保留旧引擎。先停止旧引擎，再以 32MB Hash 验证新版与 NNUE，验证通过后配套替换；保留上一套，可在后台回退。
+自动更新目前支持 Linux x86_64 的官方 universal 配套包，需要 7z/7zz；标准 Docker 镜像已包含解压工具。外网访问 GitHub 不通时会显示失败原因，不修改现有引擎。
+
+## 预编译包快速部署
+
+GitHub Actions 的 `linux-server` 工作流会生成 Linux x86_64 预编译包。下载并解压后无需在服务器编译，也无需 Android SDK。
+
+```sh
+# data/library/engine/pikafish 和 data/library/nnue/pikafish.nnue 先按前文放好。
+sh start.sh -public-url wss://服务器IP:9527/ws
+```
+
+启动器会在维护更新退出后自动重新拉起服务，退出启动器时同步关闭子进程。
+也可在解压目录构建预编译容器：
+
+```sh
+docker build -t cabinet-linux:prebuilt .
+docker run -d --name cabinet-linux --restart unless-stopped --memory 512m --cpus 1 \
+  -p 9527:9527 -p 9528:9528 -v "$PWD/data:/data" \
+  cabinet-linux:prebuilt -public-url wss://服务器IP:9527/ws
+```
+
+后台诊断仅保留最近 50 条警告/错误，频繁逐步分析日志不再写出。更新与开局库导入各自只允许一个任务。

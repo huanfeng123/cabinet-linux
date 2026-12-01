@@ -2,11 +2,14 @@
 package main
 
 import (
+	"cabinet/internal/diagnostics"
+	"cabinet/internal/maintenance"
 	"context"
 	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -22,6 +25,7 @@ import (
 type settings struct{ root, configPath, publicURL, adminBind, passwordFile string }
 
 func main() {
+	slog.SetDefault(slog.New(diagnostics.Handler{Next: slog.NewTextHandler(os.Stderr, nil), Journal: &journal}))
 	o := settings{}
 	flag.StringVar(&o.root, "data-dir", ".", "证书、配置和数据根目录")
 	flag.StringVar(&o.configPath, "config", "configs/cabinet.toml", "配置路径，相对 data-dir")
@@ -66,6 +70,9 @@ func start(o settings) error {
 		return err
 	}
 	defer app.close(cancel)
+	if err = app.attachMaintenance(root, cancel); err != nil {
+		return err
+	}
 	app.persist(resolve(root, o.configPath), root)
 	admin, err := adminServer(o, app, adminCredentials{cert: cert, password: password})
 	if err != nil {
@@ -85,11 +92,11 @@ func adminServer(o settings, app *application, credentials adminCredentials) (*h
 	if err != nil {
 		return nil, err
 	}
-	h, err := webadmin.New(webadmin.Options{PublicURL: o.publicURL, Token: app.cfg.Token, Fingerprint: fp, Password: credentials.password, Snapshot: func() any { return app.srv.ConsoleSnapshot() }})
+	h, err := webadmin.New(webadmin.Options{PublicURL: o.publicURL, Token: app.cfg.Token, Fingerprint: fp, Password: credentials.password, Snapshot: app.dashboard, Tune: app.srv.TuneEngine, Maintain: app.maintenance.Action, ImportBook: app.importBook, ToggleBook: app.toggleBook})
 	if err != nil {
 		return nil, err
 	}
-	return &http.Server{Addr: o.adminBind, Handler: h, TLSConfig: &tls.Config{Certificates: []tls.Certificate{credentials.cert}, MinVersion: tls.VersionTLS12}, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}, nil
+	return &http.Server{Addr: o.adminBind, Handler: h, TLSConfig: &tls.Config{Certificates: []tls.Certificate{credentials.cert}, MinVersion: tls.VersionTLS12}, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}, nil
 }
 
 func serve(ctx context.Context, srv *server.Server, admin *http.Server) error {
@@ -143,12 +150,18 @@ func loadConfig(o settings) (*config.Config, error) {
 	}
 	if created {
 		cfg.Engine.Path = "library/engine/pikafish"
+		cfg.Engine.HashMB = 128
+		cfg.Engine.Threads = 1
+		cfg.Engine.MoveTimeMS = 1000
 	}
 	if cfg.Token == "" {
 		cfg.Token, err = server.GenerateToken()
 		if err != nil {
 			return nil, err
 		}
+	}
+	for _, message := range budget.Repair(&cfg.Engine) {
+		slog.Warn(message)
 	}
 	if err = cfg.Save(path); err != nil {
 		return nil, err
@@ -157,5 +170,8 @@ func loadConfig(o settings) (*config.Config, error) {
 		return nil, err
 	}
 	cfg.ResolvePaths(o.root)
+	if err := (maintenance.Pair{Engine: cfg.Engine.Path, Net: cfg.Engine.NNUE}).Recover(); err != nil {
+		return nil, err
+	}
 	return cfg, nil
 }

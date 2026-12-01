@@ -1,0 +1,7 @@
+# 构建上下文为解压后的预编译包，无需 Go、桌面或安卓 SDK。
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libatomic1 p7zip-full && rm -rf /var/lib/apt/lists/*
+COPY cabinet-server /usr/local/bin/cabinet-server
+WORKDIR /data
+EXPOSE 9527 9528
+ENTRYPOINT ["cabinet-server", "-data-dir", "/data"]

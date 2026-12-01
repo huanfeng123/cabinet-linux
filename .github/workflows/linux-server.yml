@@ -1,0 +1,35 @@
+name: linux-server
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'cmd/cabinet-server/**'
+      - 'cmd/cabinet-smoke/**'
+      - 'internal/**'
+      - 'deploy/**'
+      - 'scripts/package-linux.sh'
+      - 'scripts/start-linux.sh'
+      - '.github/workflows/linux-server.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: 测试与竞态检查（无需桌面和安卓环境）
+        run: go test -race -timeout 60s ./cmd/cabinet-server ./cmd/cabinet-smoke ./internal/server ./internal/engine ./internal/config ./internal/library ./internal/store ./internal/resourcebudget ./internal/diagnostics ./internal/webadmin ./internal/maintenance
+      - name: 静态检查
+        run: go vet ./cmd/cabinet-server ./cmd/cabinet-smoke ./internal/resourcebudget ./internal/diagnostics ./internal/webadmin ./internal/maintenance
+      - name: 打包 Linux x86_64
+        run: sh scripts/package-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabinet-server-linux-amd64
+          path: dist/cabinet-server-linux-amd64.tar.gz
+          retention-days: 14

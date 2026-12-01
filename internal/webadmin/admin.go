@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,6 +21,10 @@ type Options struct {
 	Fingerprint string
 	Password    string
 	Snapshot    func() any
+	Tune        func(string, int) error
+	Maintain    func(string) error
+	ImportBook  func(string, io.Reader) error
+	ToggleBook  func(string, bool) error
 }
 
 // PairingURL 保持原安卓客户端 u/k/f 三字段契约。
@@ -53,6 +58,16 @@ func New(o Options) (http.Handler, error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
+	maintenanceRoutes(mux, o)
+	mux.HandleFunc("/api/tune", tuneHandler(o))
+	mux.HandleFunc("/app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write([]byte(appJS))
+	})
+	mux.HandleFunc("/style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		_, _ = w.Write([]byte(styleCSS))
+	})
 	mux.HandleFunc("/qr.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(png)
@@ -90,7 +105,7 @@ func protect(password string, next http.Handler) http.Handler {
 			http.Error(w, "需要管理账号", http.StatusUnauthorized)
 			return
 		}
-		if r.Method != "GET" && r.Method != "HEAD" {
+		if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/api/")) {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "不支持的方法", 405)
 			return

@@ -271,7 +271,7 @@ func (c *Config) Save(path string) error {
 		return fmt.Errorf("创建配置目录失败: %w", err)
 	}
 	tmp := path + ".tmp"
-	f, err := os.Create(tmp)
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("创建临时配置文件失败: %w", err)
 	}

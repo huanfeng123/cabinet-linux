@@ -20,13 +20,17 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-type options struct{ root, url, admin string }
+type options struct {
+	root, url, admin string
+	checkLimits      bool
+}
 
 func main() {
 	o := options{}
 	flag.StringVar(&o.root, "data-dir", "/var/lib/cabinet-linux", "服务数据目录")
 	flag.StringVar(&o.url, "url", "wss://127.0.0.1:9527/ws", "WSS 地址")
 	flag.StringVar(&o.admin, "admin", "https://127.0.0.1:9528", "后台地址")
+	flag.BoolVar(&o.checkLimits, "check-limits", false, "验证新版服务器拒绝危险算力设置")
 	flag.Parse()
 	if err := run(o); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -59,12 +63,12 @@ func run(o options) error {
 	if err = checkAdmin(o, tlsConfig); err != nil {
 		return err
 	}
-	return analyze(o.url, cfg.Token, tlsConfig)
+	return analyze(o, cfg.Token, tlsConfig)
 }
 
-func analyze(address, token string, tlsConfig *tls.Config) error {
+func analyze(o options, token string, tlsConfig *tls.Config) error {
 	d := websocket.Dialer{TLSClientConfig: tlsConfig, HandshakeTimeout: 10 * time.Second}
-	ws, _, err := d.Dial(address, nil)
+	ws, _, err := d.Dial(o.url, nil)
 	if err != nil {
 		return err
 	}
@@ -81,6 +85,11 @@ func analyze(address, token string, tlsConfig *tls.Config) error {
 	}
 	if _, err = receive(ws, "welcome"); err != nil {
 		return err
+	}
+	if o.checkLimits {
+		if err := checkGuard(ws); err != nil {
+			return err
+		}
 	}
 	fen := "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"
 	if err = ws.WriteJSON(map[string]any{"v": 1, "t": "position", "fen": fen, "red_go": true, "force": true}); err != nil {

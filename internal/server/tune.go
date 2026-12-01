@@ -47,7 +47,15 @@ func (s *Server) handleSetEngine(c *Conn, m *SetEngine) {
 		return
 	}
 	// 先整体校验（任一越界整帧拒绝，不部分应用）再逐字段应用
-	for _, f := range fields {
+	for i := range fields {
+		value, message := s.normalizeTune(fields[i].kind, fields[i].v)
+		if message != "" {
+			c.log.Warn("资源设置被拒绝", "reason", message)
+			_ = c.Send(ErrorFrame{frameBase: frame(TypeError), Code: CodeRateLimited, Message: message})
+			return
+		}
+		fields[i].v = value
+		f := fields[i]
 		if msg := s.validateTune(f.kind, f.v); msg != "" {
 			_ = c.Send(ErrorFrame{frameBase: frame(TypeError), Code: CodeBadFrame, Message: msg})
 			return
@@ -104,6 +112,12 @@ func tuneReqKey(kind string) string {
 // kind 取 "depth" / "hash" / "threads" / "multipv" / "smart"（智能思考开关，
 // 2026-11-02 仅 PC 面板；手机端协议无此字段不会下发）；返回错误消息（空串 = 成功）。
 func (s *Server) TuneEngine(kind string, v int) error {
+	value, message := s.normalizeTune(kind, v)
+	if message != "" {
+		s.log.Warn("资源设置被拒绝", "reason", message)
+		return errors.New(message)
+	}
+	v = value
 	if msg := s.validateTune(kind, v); msg != "" {
 		return errors.New(msg)
 	}

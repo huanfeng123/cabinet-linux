@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"sync"
 
 	"cabinet/internal/server"
 )
@@ -39,10 +38,11 @@ func adminPassword(path string) (string, error) {
 }
 
 func (a *application) persist(path, root string) {
-	var mu sync.Mutex
+	a.dataRoot = root
+	a.configFile = path
 	a.srv.SetTunePersist(func(kind string, v int) {
-		mu.Lock()
-		defer mu.Unlock()
+		a.configMu.Lock()
+		defer a.configMu.Unlock()
 		snapshot := *a.cfg
 		switch kind {
 		case "depth":

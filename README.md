@@ -22,6 +22,13 @@
 > 对自己的账号行为负责。设计边界与自行验证方法见
 > [DESIGN_BOUNDARIES.md](DESIGN_BOUNDARIES.md)。
 
+## Linux 服务端（本分支）
+
+本分支新增无桌面的 Linux 后台服务，兼容原安卓扫码协议，保留上游 Windows 入口。
+网页控制台支持资源预算保护、实时状态、安全调参、开局库管理与官方皮卡鱼配套更新/回退。
+推荐下载 [Linux 工作流](https://github.com/huanfeng123/cabinet-linux/actions/workflows/linux-server.yml) 的预编译包，目标服务器无需 Go 或 Android SDK。
+部署与端口说明见 [Linux 服务端指南](docs/linux-server.md)。
+
 ## 功能特性
 
 - **双端架构**：手机为瘦客户端（识别 + 悬浮窗），电脑承载引擎与开局库，
