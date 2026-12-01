@@ -140,6 +140,7 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            isIncludeAndroidResources = true
         }
     }
 }
@@ -158,6 +159,7 @@ dependencies {
     implementation(libs.onnxruntime.android)
     // 单元测试（模板匹配等纯 JVM 逻辑）
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
     // RemoteAnalysisClient 协议层 JVM 测试（2026-10-27 挂账落地）：MockWebServer 起
     // WSS 全链路回环，okhttp-tls 运行时生成自签证书测指纹锁定——二者与主 okhttp
     // 同 version.ref，严格同版（不允许混版）
