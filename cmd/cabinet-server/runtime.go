@@ -36,11 +36,15 @@ func assemble(ctx context.Context, cfg *config.Config) (*application, error) {
 	var bridge server.EngineBridge
 	if cfg.Engine.Enable {
 		if _, err := os.Stat(cfg.Engine.Path); err != nil {
-			return nil, fmt.Errorf("引擎不可用: %w", err)
+			if !os.IsNotExist(err) {
+				return nil, fmt.Errorf("引擎不可用: %w", err)
+			}
+			slog.Warn("尚未安装引擎，请进入网页后台检查官方更新并安装")
+		} else {
+			a.eng = engine.New(engine.Options{IdleTimeout: engineIdleTimeout, Path: cfg.Engine.Path, NNUE: cfg.Engine.NNUE, Threads: cfg.Engine.Threads, HashMB: cfg.Engine.HashMB, MultiPV: cfg.Engine.MultiPV, Depth: cfg.Engine.Depth, MoveTimeMS: cfg.Engine.MoveTimeMS}, slog.Default())
+			a.eng.SetSmart(cfg.Engine.Smart)
+			bridge = a.eng
 		}
-		a.eng = engine.New(engine.Options{Path: cfg.Engine.Path, NNUE: cfg.Engine.NNUE, Threads: cfg.Engine.Threads, HashMB: cfg.Engine.HashMB, MultiPV: cfg.Engine.MultiPV, Depth: cfg.Engine.Depth, MoveTimeMS: cfg.Engine.MoveTimeMS}, slog.Default())
-		a.eng.SetSmart(cfg.Engine.Smart)
-		bridge = a.eng
 	}
 	cert, err := server.EnsureCert(cfg.TLS.CertDir)
 	if err != nil {

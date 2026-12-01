@@ -101,12 +101,12 @@ func smartCmdCount(fe *fakeEngine, cmd string) int {
 func TestSmartEarlyStopStable(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		smartStableStream(fe, 10, 15, 120, false)
 		fe.write("bestmove " + smartScriptBest) // 兜底尾包：早停命中时排在 stop 回执之后（不会被读到当结果）
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -124,7 +124,6 @@ func TestSmartEarlyStopStable(t *testing.T) {
 func TestSmartEarlyStopOscillating(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		if nth == 1 { // warmup：智能豁免，自然收束
@@ -143,6 +142,7 @@ func TestSmartEarlyStopOscillating(t *testing.T) {
 		}
 		fe.write("bestmove " + smartScriptBest)
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -158,12 +158,12 @@ func TestSmartEarlyStopOscillating(t *testing.T) {
 func TestSmartOffNeverStops(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	// 不调 SetSmart：默认关。稳定流与测试 1 完全同款
 	fe.goScript = func(goCmd string, nth int32) {
 		smartStableStream(fe, 10, 15, 120, false)
 		fe.write("bestmove " + smartScriptBest)
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -182,7 +182,6 @@ func TestSmartOffNeverStops(t *testing.T) {
 func TestSmartMateStable(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		if nth == 1 { // warmup：智能豁免，自然收束
@@ -193,6 +192,7 @@ func TestSmartMateStable(t *testing.T) {
 		// mate 分数 + 同一首着：d=11 即达"稳定 2 层"判据；不写尾包防重复收束
 		smartStableStream(fe, 10, 15, 0, true)
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -208,11 +208,11 @@ func TestSmartMateStable(t *testing.T) {
 func TestSmartForcedFloor(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	e.SetSmart(true)
 	// 不设 goScript：默认 go 处理正常搜完。用户深度 8（testOpts），唯一着法
 	// 局面地板 4 → 用户请求走 go depth 4；warmup（初始局面 44 着法，不触发
 	// 地板）恒 go depth 8——顺带断言 warmup 不受地板影响。
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartForcedFEN)
@@ -237,7 +237,6 @@ func TestSmartForcedFloor(t *testing.T) {
 func TestSmartWarmupExempt(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout // 须在 Run 启动前写：collect 读它，启动后写=数据竞争
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		if nth == 1 {
@@ -248,6 +247,7 @@ func TestSmartWarmupExempt(t *testing.T) {
 		}
 		smartStableStream(fe, 10, 15, 120, false) // 真实请求：早停必中（无尾包）
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -281,12 +281,12 @@ func TestSmartWarmupExempt(t *testing.T) {
 func TestSmartEarlyStopFlag(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		smartStableStream(fe, 10, 15, 120, false)
 		fe.write("bestmove " + smartScriptBest)
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	e.Request(smartStableFEN)
@@ -307,12 +307,12 @@ func TestSmartEarlyStopFlag(t *testing.T) {
 func TestSmartMultiPVExempt(t *testing.T) {
 	e, fe, events := newTestEngine(t, false)
 	e.searchTimeout = smartTestTimeout
-	smartRun(t, e)
 	e.SetSmart(true)
 	fe.goScript = func(goCmd string, nth int32) {
 		smartStableStream(fe, 10, 15, 120, false)
 		fe.write("bestmove " + smartScriptBest)
 	}
+	smartRun(t, e)
 	waitState(t, e, events, StateReady)
 	smartWaitWarmup(t, fe)
 	before := smartCmdCount(fe, "setoption name Clear Hash")

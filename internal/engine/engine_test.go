@@ -366,8 +366,6 @@ func TestEngine_DrainConsumesDelayedStopReceipt(t *testing.T) {
 	e, fe, events := newTestEngine(t, true)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go e.Run(ctx)
-	waitState(t, e, events, StateReady)
 
 	// 每次 stop：先回自然收束 bestmove（collect abort 消费），150ms 后再回一条
 	// 迟到回执——旧排干在 100ms 静默处早已退出，回执漏进下一轮搜索
@@ -391,7 +389,10 @@ func TestEngine_DrainConsumesDelayedStopReceipt(t *testing.T) {
 
 	fen1 := "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"
 	fen2 := "2bakab2/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"
+	// 预先提交首个局面，明确跳过 warmup，脚本只统计两次真实搜索。
 	e.Request(fen1)
+	go e.Run(ctx)
+	waitState(t, e, events, StateReady)
 	// 400ms：必须等第一轮"自然收束+迟到回执"完整消化（回执 +150ms）且 fen1 已
 	// 进入搜索——过早打断会把第二轮回执与第一轮排干窗重叠成时序纠缠
 	time.Sleep(400 * time.Millisecond)
@@ -1127,8 +1128,8 @@ func TestOptionsDefaultsLocked(t *testing.T) {
 	if want := autoThreads(); o.Threads != want {
 		t.Errorf("Threads 兜底应为 autoThreads()=%d，实际 %d", want, o.Threads)
 	}
-	if o.HashMB != 2048 {
-		t.Errorf("HashMB 兜底应为 2048（自动档），实际 %d", o.HashMB)
+	if o.HashMB != 128 {
+		t.Errorf("HashMB 兜底应为 128（轻量自动档），实际 %d", o.HashMB)
 	}
 	if o.MultiPV != 1 {
 		t.Errorf("MultiPV 兜底应为 1（单线最强），实际 %d", o.MultiPV)

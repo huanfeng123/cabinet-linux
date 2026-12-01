@@ -92,14 +92,7 @@ type StoreConfig struct {
 
 // EngineConfig 引擎桥配置。
 //
-// ⚠【雷区·红线】算力参数（threads/hash_mb/multi_pv/depth）的默认值与部署值
-// 由产品决策定死，严禁在代码里"顺手调优"——皮卡鱼与浏览器/对弈 App 共存一台机器，
-// 算力互有挤占，任何自作主张的调整都直接改变用户可见的建议质量。
-// 历次决策记录：2026-10-01 hash_mb 部署值 2048→10GB（产品档位封顶 10GB）；
-// **2026-10-18 默认 hash_mb=256（最低档）**——用户跑大模型期间内存紧张，
-// 且悬浮窗/面板切换算力时会落盘回写（SetTunePersist 链路），默认值只影响
-// 首次部署与"切换前的起点"，用户改过一次后以落盘值为准。
-// 2026-11-11 用户实测推荐档 hash_mb=1024 + depth=20（仅推荐，不设默认）。
+// Linux 默认单线程、128MB Hash、每步一秒；已有配置不会被默认值覆盖。
 type EngineConfig struct {
 	// Enable 是否启动引擎桥；false 时服务器退化为 M0 echo 行为
 	Enable bool `toml:"enable"`
@@ -109,8 +102,8 @@ type EngineConfig struct {
 	NNUE string `toml:"nnue"`
 	// Threads 引擎线程数；0 = 自动（逻辑处理器数的一半，留一半核给系统与共存程序）
 	Threads int `toml:"threads"`
-	// HashMB 引擎哈希表大小（MB）；0 = 自动（2GiB，仍为合法档位——控制台
-	// "自动"选项落盘 0 后 Load 不回填、重启原样生效）。默认 256 见 DefaultEngine；
+	// HashMB 引擎哈希表大小（MB）；0 = 自动（128MiB，仍为合法档位——控制台
+	// "自动"选项落盘 0 后 Load 不回填、重启原样生效）。默认 128 见 DefaultEngine；
 	// 悬浮窗/面板切换后由 SetTunePersist 链路落盘回写，重启保持用户的选择
 	HashMB int `toml:"hash_mb"`
 	// MultiPV 多路 PV 线数（>1 时算力分摊给候选着法，1 = 最强但无变招候选）
@@ -133,19 +126,17 @@ type EngineConfig struct {
 	SkipBooks bool `toml:"skip_books"`
 }
 
-// DefaultEngine 默认引擎配置（路径相对项目根运行目录）。
-// Threads 留 0 走自动档（逻辑核一半）；HashMB 2026-10-18 按用户要求钉 256MB
-// （最低档，跑大模型期间内存紧张；悬浮窗/面板切换后落盘记住用户的选择）。
+// DefaultEngine 返回适合小内存 Linux 服务器的初始配置。
 func DefaultEngine() EngineConfig {
 	return EngineConfig{
 		Enable:     true,
-		Path:       "library/engine/pikafish.exe",
+		Path:       "library/engine/pikafish",
 		NNUE:       "library/nnue/pikafish.nnue",
-		Threads:    0,   // 自动 = 逻辑核一半
-		HashMB:     256, // 默认最低档，切换后落盘生效
+		Threads:    1,   // 轻量初始档
+		HashMB:     128, // 容器入口继续验证资源预算
 		MultiPV:    1,   // 2026-10-18 默认单线（MultiPV>1 分散搜索同深度棋力明显下降；变招功能由用户手动开启）
 		Depth:      20,
-		MoveTimeMS: 0,     // 默认按深度；时间制（500–20000）由用户在面板/手机端开启
+		MoveTimeMS: 1000,  // 避免低配置服务器无限搜索
 		Smart:      false, // 智能思考默认关（新行为开关从关起步，面板热切）
 	}
 }

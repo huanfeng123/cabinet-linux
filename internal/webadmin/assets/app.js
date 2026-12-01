@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let latest=null, populated=false, pending=false,dirty=false;
-const stateNames={ready:'运行正常',loading:'正在加载',error:'引擎异常',offline:'尚未启动'};
+const stateNames={sleeping:'空闲休眠',ready:'运行正常',loading:'正在加载',error:'引擎异常',offline:'尚未启动'};
 function notice(text,error=false){$('notice').hidden=false;$('notice').textContent=text;$('notice').className=error?'error':'';}
 async function request(path,body){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
@@ -15,7 +15,7 @@ function item(title,detail){const node=document.createElement('div');node.classN
 function showList(id,items,empty,render){const box=$(id);box.replaceChildren();box.className='list'+(items.length?'':' empty');if(!items.length){box.textContent=empty;return;}items.forEach(x=>box.append(render(x)));}
 function choices(id,values,selected,suffix=''){const s=$(id);s.replaceChildren();values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v+suffix;s.append(o);});s.value=selected;}
 function populate(s){const e=s.Engine,b=s.Limits;choices('hash',[32,64,128,256,512,1024,2048,3072,4096,6144,8192,10240].filter(v=>v<=b.MaxHashMB),e.HashMB,' MB');choices('threads',Array.from({length:Math.min(b.MaxThreads,64)},(_,i)=>i+1),e.Threads);$('target-depth').value=e.TargetDepth;$('movetime').value=e.MoveTimeMS;$('multipv').value=e.MultiPV;populated=true;}
-function render(s){latest=s;const e=s.Engine,b=s.Limits,clients=(s.Clients||[]).filter(c=>c.Authed);
+function render(s){latest=s;$('server-version').textContent=s.Version||'';const e=s.Engine,b=s.Limits,clients=(s.Clients||[]).filter(c=>c.Authed);
  $('engine-state').textContent=stateNames[e.State]||e.State;$('engine-detail').textContent=`${e.Threads} 线程 · Hash ${e.HashMB} MB`;
  $('client-count').textContent=clients.length;$('memory').textContent=s.MemoryUsedMB?`${s.MemoryUsedMB} MB`:'—';$('memory-limit').textContent=`运行预算 ${b.MemoryMB} MB`;
  $('depth').textContent=e.Depth||'—';$('speed').textContent=e.NPS?`${e.NPS.toLocaleString()} 节点/秒`:'等待新的局面';

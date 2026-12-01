@@ -22,9 +22,12 @@ import (
 	"cabinet/internal/webadmin"
 )
 
+var engineIdleTimeout = 2 * time.Minute
+
 type settings struct{ root, configPath, publicURL, adminBind, passwordFile string }
 
 func main() {
+	configureRuntime()
 	slog.SetDefault(slog.New(diagnostics.Handler{Next: slog.NewTextHandler(os.Stderr, nil), Journal: &journal}))
 	o := settings{}
 	flag.StringVar(&o.root, "data-dir", ".", "证书、配置和数据根目录")
@@ -32,6 +35,7 @@ func main() {
 	flag.StringVar(&o.publicURL, "public-url", "", "手机可访问的 wss://主机:9527/ws")
 	flag.StringVar(&o.adminBind, "admin-bind", ":9528", "HTTPS 管理后台监听地址")
 	flag.StringVar(&o.passwordFile, "admin-password-file", "admin-password", "管理密码文件，相对 data-dir")
+	flag.DurationVar(&engineIdleTimeout, "engine-idle-timeout", 2*time.Minute, "引擎空闲多久释放内存，0 禁用休眠")
 	flag.Parse()
 	if err := start(o); err != nil {
 		fmt.Fprintln(os.Stderr, err)

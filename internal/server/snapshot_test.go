@@ -126,7 +126,7 @@ func TestConsoleSnapshot(t *testing.T) {
 	// 默认配置（DefaultEngine）：Threads 0 自动档、HashMB 256（2026-10-18
 	// 默认最低档 + 切换落盘）、MultiPV 1（单线最强形态，变招手动开），
 	// 面板负责把 0 显示为"自动"
-	if snap.Engine.HashMB != 256 || snap.Engine.Threads != 0 || snap.Engine.MultiPV != 1 || snap.Engine.TargetDepth != 20 {
+	if snap.Engine.HashMB != 128 || snap.Engine.Threads != 1 || snap.Engine.MultiPV != 1 || snap.Engine.TargetDepth != 20 {
 		t.Fatalf("引擎配置快照应为默认值: %+v", snap.Engine)
 	}
 	srv.broadcastSearchStatus(nil)

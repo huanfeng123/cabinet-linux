@@ -2710,6 +2710,7 @@ class ScreenAssistService : Service() {
             !pcEngineReady -> when (pcEngineState) {
                 "error" -> "引擎异常"
                 "offline" -> "未启用引擎"
+                "sleeping" -> "空闲休眠"
                 else -> "引擎准备中"
             }
             else -> "运行中"
@@ -2979,7 +2980,7 @@ class ScreenAssistService : Service() {
 
     /** 引擎状态中文（详情窗显示） */
     private fun engineStateText(s: String): String = when (s) {
-        "ready" -> "就绪"; "loading" -> "加载中"; "offline" -> "待机"
+        "sleeping" -> "休眠"; "ready" -> "就绪"; "loading" -> "加载中"; "offline" -> "待机"
         "error" -> "异常"; "searching" -> "搜索中"
         else -> s
     }
@@ -3186,6 +3187,7 @@ class ScreenAssistService : Service() {
     private fun pcEngineHeadline(state: String?): String = when (state) {
         "error" -> "服务器引擎异常，重试中…"
         "offline" -> "服务器端未启用引擎"
+        "sleeping" -> "引擎休眠，收到局面后自动唤醒"
         else -> "服务器引擎准备中…"
     }
 

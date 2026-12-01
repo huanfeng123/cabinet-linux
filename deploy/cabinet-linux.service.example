@@ -1,0 +1,20 @@
+[Unit]
+Description=Cabinet Linux analysis server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cabinet
+ExecStart=/opt/cabinet/cabinet-server -data-dir /opt/cabinet/data -public-url wss://SERVER_IP:9527/ws
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+MemoryMax=512M
+CPUQuota=100%
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

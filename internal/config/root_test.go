@@ -40,9 +40,9 @@ func TestResolveResourceRoot_TwoBranches(t *testing.T) {
 // TestResolvePath 相对路径按资源根解析；绝对路径（当前平台语义）原样透传；空串保持空串。
 func TestResolvePath(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "appdata")
-	abs := filepath.Join(t.TempDir(), "elsewhere", "pikafish.exe")
+	abs := filepath.Join(t.TempDir(), "elsewhere", "pikafish")
 	cases := []struct{ in, want string }{
-		{"library/engine/pikafish.exe", filepath.Join(root, "library", "engine", "pikafish.exe")},
+		{"library/engine/pikafish", filepath.Join(root, "library", "engine", "pikafish")},
 		{"cert", filepath.Join(root, "cert")},
 		{abs, abs}, // 绝对路径透传（含盘符原样使用，不拼资源根）
 		{"", ""},   // 空值语义由字段自行处理，此处不代劳
@@ -74,7 +74,7 @@ token = "x"
 
 [engine]
 enable = true
-path = "library/engine/pikafish.exe"
+path = "library/engine/pikafish"
 nnue = "library/nnue/pikafish.nnue"
 threads = 16
 hash_mb = 10240
@@ -102,7 +102,7 @@ depth = 20
 	want := map[string]string{
 		"tls.cert_dir":  filepath.Join(root, "cert"),
 		"log.file":      filepath.Join(root, "logs", "cabinet.log"),
-		"engine.path":   filepath.Join(root, "library", "engine", "pikafish.exe"),
+		"engine.path":   filepath.Join(root, "library", "engine", "pikafish"),
 		"engine.nnue":   filepath.Join(root, "library", "nnue", "pikafish.nnue"),
 		"library.books": filepath.Join(root, "library", "books"),
 		"store.path":    filepath.Join(root, "data", "suggestions.db"),
@@ -126,7 +126,7 @@ depth = 20
 // （用户把引擎/库放到盘上其他位置的合法用法）。
 func TestResolvePaths_AbsolutePassthrough(t *testing.T) {
 	cfg := Default()
-	absEngine := filepath.Join(t.TempDir(), "engines", "pikafish.exe")
+	absEngine := filepath.Join(t.TempDir(), "engines", "pikafish")
 	cfg.Engine.Path = absEngine
 	cfg.ResolvePaths(filepath.Join(t.TempDir(), "appdata"))
 	if cfg.Engine.Path != absEngine {
@@ -196,7 +196,7 @@ func TestUnresolvePaths(t *testing.T) {
 	cfg.Engine.HashMB = 512 // 模拟用户切换后的快照
 	cfg.UnresolvePaths(root)
 
-	if cfg.Engine.Path != filepath.ToSlash(filepath.Join("library", "engine", "pikafish.exe")) {
+	if cfg.Engine.Path != filepath.ToSlash(filepath.Join("library", "engine", "pikafish")) {
 		t.Errorf("engine.path 应反解回相对: %q", cfg.Engine.Path)
 	}
 	if cfg.Log.File != filepath.ToSlash(filepath.Join("logs", "cabinet.log")) {
@@ -208,7 +208,7 @@ func TestUnresolvePaths(t *testing.T) {
 
 	// 资源根外的绝对路径：原样保留
 	cfg2 := Default()
-	outside := filepath.Join(filepath.Dir(root), "elsewhere", "pikafish.exe")
+	outside := filepath.Join(filepath.Dir(root), "elsewhere", "pikafish")
 	cfg2.Engine.Path = outside
 	cfg2.UnresolvePaths(root)
 	if cfg2.Engine.Path != filepath.Clean(outside) {

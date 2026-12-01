@@ -3,6 +3,7 @@ package main
 import (
 	"cabinet/internal/diagnostics"
 	"cabinet/internal/resourcebudget"
+	"cabinet/internal/server"
 	"os"
 	"runtime"
 	"strconv"
@@ -19,5 +20,5 @@ func (a *application) dashboard() any {
 		n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
 		memory = n / (1 << 20)
 	}
-	return map[string]any{"Engine": s.Engine, "Clients": s.Clients, "Limits": budget, "MemoryUsedMB": memory, "Events": journal.Events(), "Books": a.lib.Books(), "Maintenance": a.maintenance.Snapshot()}
+	return map[string]any{"Engine": s.Engine, "Clients": s.Clients, "Limits": budget, "Version": server.Version, "MemoryUsedMB": memory, "Events": journal.Events(), "Books": a.lib.Books(), "Maintenance": a.maintenance.Snapshot()}
 }

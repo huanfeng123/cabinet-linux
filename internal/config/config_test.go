@@ -20,8 +20,8 @@ func TestLoad_CreatesDefaultWhenMissing(t *testing.T) {
 	}
 	// HashMB 默认 256（默认最低档+切换落盘；0 仍是合法自动档，
 	// 经控制台"自动"选项落盘——Load 不回填 HashMB，0 原样生效 2GiB）
-	if cfg.Engine.HashMB != 256 {
-		t.Fatalf("默认 HashMB 应为 256: %d", cfg.Engine.HashMB)
+	if cfg.Engine.HashMB != 128 {
+		t.Fatalf("默认 HashMB 应为 128: %d", cfg.Engine.HashMB)
 	}
 	// 配置文件应已写出（供人工检查/修改 token）
 	if _, err := os.Stat(path); err != nil {
@@ -91,11 +91,11 @@ func TestDefaultEngineLocked(t *testing.T) {
 	if !e.Enable {
 		t.Error("Enable 默认应为 true（引擎桥开启）")
 	}
-	if e.Threads != 0 {
-		t.Errorf("Threads 默认应为 0（自动=逻辑核一半），实际 %d", e.Threads)
+	if e.Threads != 1 {
+		t.Errorf("Threads 默认应为 1，实际 %d", e.Threads)
 	}
-	if e.HashMB != 256 {
-		t.Errorf("HashMB 默认应为 256（最低档），实际 %d", e.HashMB)
+	if e.HashMB != 128 {
+		t.Errorf("HashMB 默认应为 128，实际 %d", e.HashMB)
 	}
 	if e.MultiPV != 1 {
 		t.Errorf("MultiPV 默认应为 1（单线最强），实际 %d", e.MultiPV)
@@ -103,8 +103,8 @@ func TestDefaultEngineLocked(t *testing.T) {
 	if e.Depth != 20 {
 		t.Errorf("Depth 默认应为 20，实际 %d", e.Depth)
 	}
-	if e.MoveTimeMS != 0 {
-		t.Errorf("MoveTimeMS 默认应为 0（按深度），实际 %d", e.MoveTimeMS)
+	if e.MoveTimeMS != 1000 {
+		t.Errorf("MoveTimeMS 默认应为 1000，实际 %d", e.MoveTimeMS)
 	}
 	if e.Smart {
 		t.Error("Smart 默认应为 false（新行为开关从关起步）")

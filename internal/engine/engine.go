@@ -24,14 +24,15 @@ import (
 // ⚠【雷区】Threads/HashMB/MultiPV/Depth 是用户实测钉死的算力参数（红线，
 // 见 internal/config EngineConfig 注释）：未经用户明确要求严禁改默认值。
 type Options struct {
-	Path       string // 皮卡鱼 exe 路径
-	NNUE       string // pikafish.nnue 绝对路径（EvalFile）
-	Threads    int    // 0 = 自动（逻辑处理器数的一半）
-	HashMB     int    // 0 = 自动（defaultHashMB，2GiB）
-	MultiPV    int
-	Depth      int          // 固定深度制搜索目标
-	MoveTimeMS int          // 时间制搜索上限（毫秒）；>0 时优先于深度生效，0 = 按深度
-	Log        *slog.Logger // 子进程 stderr 落日志用（New 填充；测试 fake 可空）
+	IdleTimeout time.Duration // 大于零时按需启动并在空闲后释放引擎进程。
+	Path        string        // 皮卡鱼 Linux 可执行文件路径
+	NNUE        string        // pikafish.nnue 绝对路径（EvalFile）
+	Threads     int           // 0 = 自动（逻辑处理器数的一半）
+	HashMB      int           // 0 = 自动（defaultHashMB，128MiB）
+	MultiPV     int
+	Depth       int          // 固定深度制搜索目标
+	MoveTimeMS  int          // 时间制搜索上限（毫秒）；>0 时优先于深度生效，0 = 按深度
+	Log         *slog.Logger // 子进程 stderr 落日志用（New 填充；测试 fake 可空）
 }
 
 // 默认值兜底
@@ -67,9 +68,8 @@ func autoThreads() int {
 	return n
 }
 
-// defaultHashMB 自动档置换表大小（MB）：2GiB 对中残局足够（fill 率低，
-// 更大收益边际递减），同时为系统与共存程序留足内存。
-const defaultHashMB = 2048
+// defaultHashMB 使用轻量 Linux 默认值；入口还会按容器预算校验。
+const defaultHashMB = 128
 
 // 事件种类：状态变化 / 搜索中信息更新 / 搜索收束（bestmove）/ 引擎危急报错
 type EventKind int
@@ -127,10 +127,11 @@ type Info struct {
 
 // 引擎状态（与协议 engine.state 枚举一致）
 const (
-	StateOffline = "offline" // 引擎桥未启用
-	StateLoading = "loading"
-	StateReady   = "ready"
-	StateError   = "error"
+	StateSleeping = "sleeping" // 空闲释放进程，新请求自动唤醒
+	StateOffline  = "offline"  // 引擎桥未启用
+	StateLoading  = "loading"
+	StateReady    = "ready"
+	StateError    = "error"
 )
 
 // errReadTimeout 限时读在窗口内未等到输出。必须与 io.EOF（输出流关闭=进程
@@ -158,9 +159,10 @@ type Engine struct {
 	opts Options
 	log  *slog.Logger
 
-	events  chan Event     // 事件流
-	pending chan searchReq // 最新覆盖请求槽（容量 1，满了替换）
-	smart   atomic.Bool    // 智能思考（2026-11-02，仅 PC 端）：按局面与收敛度自适应
+	workNotify chan struct{}  // 新请求唤醒按需引擎
+	events     chan Event     // 事件流
+	pending    chan searchReq // 最新覆盖请求槽（容量 1，满了替换）
+	smart      atomic.Bool    // 智能思考（2026-11-02，仅 PC 端）：按局面与收敛度自适应
 	// 算力，机制见 smart.go；关 = 现行行为逐字节不变。手机端无感知（协议零改动）
 	pendingMu sync.Mutex // 保护 Request 的"排干+放入"两段原子性（多设备并行时
 	// 各自 readLoop 并发调用 Request：无锁交错可为 G1 放入后被 G2 排干、G2 的
@@ -214,6 +216,7 @@ func New(opts Options, log *slog.Logger) *Engine {
 		log:           log.With("component", "engine"),
 		events:        make(chan Event, 64),
 		pending:       make(chan searchReq, 1),
+		workNotify:    make(chan struct{}, 1),
 		tuneNotify:    make(chan struct{}, 1),
 		searchTimeout: 60 * time.Second,
 		stopGrace:     3 * time.Second,
@@ -275,7 +278,7 @@ func (e *Engine) SetSmart(on bool) {
 // Smart 当前智能思考开关状态。
 func (e *Engine) Smart() bool { return e.smart.Load() }
 
-// SetHashMB 设置置换表大小（MB）。0 = 自动（defaultHashMB，2GiB）；
+// SetHashMB 设置置换表大小（MB）。0 = 自动（defaultHashMB，128MiB）；
 // 手动范围 32–32768（对齐皮卡鱼 2026-09 版 Hash 上限 33554432MB，按产品档位收敛）。
 // setoption 经空闲冲刷或下一轮搜索开始前发送（二者均为 UCI 空闲窗口），见 searchLoop。
 // 返回是否接受。
@@ -556,6 +559,7 @@ func (e *Engine) submit(req searchReq) {
 		e.stopOnce()
 	}
 	e.pendingMu.Unlock()
+	e.signalWork()
 }
 
 // stopOnce 打断当前搜索：向当前进程发 stop（realProc/fake 的 WriteLine 均自带写锁）。
@@ -567,7 +571,7 @@ func (e *Engine) stopOnce() {
 
 // 看门狗退避参数：连续"快速失败"（进程启动后存活不足 10s 就退出，典型原因是
 // 坏局面让皮卡鱼崩溃、引擎/NNUE 文件损坏）达到阈值后，重试间隔指数退避至 30s
-// 封顶——避免"崩溃→1.2s→重启（重载 NNUE + 分配 2GiB Hash）"死循环拖死整机；
+// 封顶——避免"崩溃→1.2s→重启（重载 NNUE + 分配 128MiB Hash）"死循环拖死整机；
 // 保持慢速重试维持自愈能力（文件被修复后可自动恢复）。
 const (
 	restartFastFailWindow = 10 * time.Second
@@ -605,6 +609,9 @@ func (e *Engine) backoffDelay(consecFastFails int) time.Duration {
 // 连续快速失败（存活 <10s）会触发指数退避，防止坏输入/损坏文件导致无限快速重启。
 func (e *Engine) Run(ctx context.Context) {
 	defer close(e.done)
+	if e.opts.IdleTimeout > 0 && !e.awaitWork(ctx) {
+		return
+	}
 	e.setState(StateLoading)
 	consecFast := 0 // 连续快速失败计数（存活超过窗口即清零）
 	for {
@@ -663,6 +670,15 @@ func (e *Engine) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			_ = p.Quit()
 			return
+		}
+		if errors.Is(err, errEngineIdle) {
+			_ = p.Quit()
+			if !e.awaitWork(ctx) {
+				return
+			}
+			e.setState(StateLoading)
+			consecFast = 0
+			continue
 		}
 		// 进程死亡或搜索循环异常退出：报错并重启。存活超过快速失败窗口视为
 		// 正常运行后中断（断电/被杀），退避计数清零
@@ -786,6 +802,13 @@ func searchKeyOf(req searchReq) string {
 // warmup 为预热局面：仅首轮且槽内无用户请求时使用，不与用户请求竞争槽位。
 // 返回 nil 表示 ctx 取消；非 nil 表示进程异常（调用方走看门狗重启）。
 func (e *Engine) searchLoop(ctx context.Context, p proc, warmup string) error {
+	var idle *time.Timer
+	var idleDue <-chan time.Time
+	if e.opts.IdleTimeout > 0 {
+		idle = time.NewTimer(e.opts.IdleTimeout)
+		idleDue = idle.C
+		defer idle.Stop()
+	}
 	var lineErr error
 	first := true
 	// 同局面重搜的 TT 复用累计计数（2026-11-15 累计制，替换旧"连续同键"口径，
@@ -797,6 +820,9 @@ func (e *Engine) searchLoop(ctx context.Context, p proc, warmup string) error {
 	// searchKeyOf。
 	reuseCounts := make(map[string]int)
 	for {
+		if idle != nil {
+			idle.Reset(e.opts.IdleTimeout)
+		}
 		// 取最新请求（无任务轮询等待）
 		var req searchReq
 		var fen string
@@ -819,6 +845,8 @@ func (e *Engine) searchLoop(ctx context.Context, p proc, warmup string) error {
 				return nil
 			}
 			select {
+			case <-idleDue:
+				return errEngineIdle
 			case req = <-e.pending:
 				fen = req.fen
 				got = true
@@ -1159,14 +1187,9 @@ func startRealProc(opts Options) (proc, error) {
 			opts.Log.Warn("引擎 stderr 管道建立失败，诊断输出将丢失", "err", err)
 		}
 	}
-	// 平台相关子进程属性：Windows 下隐藏 pikafish 的控制台黑窗（CREATE_NO_WINDOW）
-	applyProcAttr(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("启动 %s 失败: %w", opts.Path, err)
 	}
-	// 提升引擎进程优先级（Windows：High class；其他平台无操作），
-	// 保证前台分析场景的搜索吞吐与交互延迟
-	elevateProcPriority(cmd)
 
 	rp := &realProc{
 		cmd:   cmd,
