@@ -1,0 +1,25 @@
+services:
+  cabinet:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: cabinet-linux:local
+    restart: unless-stopped
+    init: true
+    command: ["-public-url", "${CABINET_PUBLIC_URL:?填写手机可访问的 wss 地址}"]
+    ports:
+      - "9527:9527"
+      - "9528:9528"
+    volumes:
+      - ./data:/data
+    mem_limit: 512m
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

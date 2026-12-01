@@ -85,3 +85,7 @@ docs/美学设计研究.md
 
 # 本机验证产物（悬停状态矩阵，配合设计研究文档使用）
 docs/design/hilite-states.png
+
+# Linux 服务端运行数据与管理凭据
+/deploy/data/
+admin-password
