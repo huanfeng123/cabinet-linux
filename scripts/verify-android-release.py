@@ -1,6 +1,7 @@
 """云端验收真实 APK，避免包名、模型、签名与发布说明不一致。"""
 import json
 import os
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -17,6 +18,9 @@ with zipfile.ZipFile(apk) as archive:
         assert archive.getinfo(name).file_size > 1000000, f"缺少完整识别模型: {name}"
 cert = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
 assert "Android Debug" not in cert, "正式版禁止 debug 签名"
+digest = re.search(r"certificate SHA-256 digest: ([0-9a-fA-F]+)", cert)
+expected = Path("deploy/android-signing-sha256.txt").read_text().strip().lower()
+assert digest and digest.group(1).lower() == expected, "固定发布签名指纹不匹配"
 Path("dist-android/signing-certificate.txt").write_text(cert)
 print(json.dumps({"package": "com.cabinet.linux", "debuggable": False, "models": "verified"}))
 print(cert)

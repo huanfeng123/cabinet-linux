@@ -1,100 +1,122 @@
-# Linux 服务端
+# Linux 部署教程
 
-保留原 Windows 入口 `cmd/cabinet`，新增无桌面的 `cmd/cabinet-server`。
-安卓端无需修改协议：原客户端继续录屏识别、悬浮窗展示和调参。
-二维码沿用 `cabinet://connect?u=...&k=...&f=...`，包含 WSS 地址、配对令牌和证书 SHA-256 指纹。
+项目主页：https://github.com/huanfeng123/cabinet-linux
+正式下载：https://github.com/huanfeng123/cabinet-linux/releases/latest
 
-## 构建与启动
+## 准备
 
-需要项目 go.mod 指定的 Go 工具链。无需桌面环境、MinGW、OpenGL 或 CGO。
+- Linux x86_64 / amd64；完整分析至少给容器 512MB 内存、1 CPU，宿主机另留系统余量。
+- 推荐 Docker Engine + Docker Compose v2；服务器无需 Go、Java 或 Android SDK。
+- 放行 TCP 9527（手机 WSS）、9528（HTTPS 管理）；SSH 端口按自己的运维需求保留。
+- 服务器需能访问 GitHub 下载官方引擎和 NNUE。开局库为可选项，自行准备 OBK。
+- 本仓库如果仍为私有，请先登录有权限的 GitHub 账号下载；不要把访问令牌写进公开命令。
 
-```sh
-CGO_ENABLED=0 go build -o dist/cabinet-server ./cmd/cabinet-server
-./dist/cabinet-server -data-dir ./appdata -public-url wss://服务器IP:9527/ws
-```
+## 推荐：预编译包 + Docker
 
-首次启动生成配置与凭据；启用引擎但未安装时明确报错。安装与 CPU 架构匹配的 Linux Pikafish 及配套 NNUE：
-
-- `appdata/library/engine/pikafish`：需要可执行权限。
-- `appdata/library/nnue/pikafish.nnue`：版本必须匹配引擎。
-- `appdata/library/books/`：可选开局库。
-
-引擎从 https://github.com/official-pikafish/Pikafish/releases 获取，许可由上游说明为准。
-首次生成的 `appdata/configs/cabinet.toml` 可配置线程数、Hash、时间上限；修改后重启。
-小内存服务器建议从 1 线程、128MB Hash、1000ms 上限开始，根据实际监控调整。
-配置 `engine.enable=false` 可测试连接，但不会提供引擎分析。
-
-## 网页配对
-
-1. 访问 `https://服务器IP:9528/`。默认自签证书，浏览器首次访问会提示；核对证书后继续。
-2. 用户名 `admin`，密码保存在数据目录的 `admin-password` 文件中。
-3. 原安卓客户端打开“扫一扫”，扫描后台二维码；同机访问可复制页面上的配对链接在客户端导入。
-4. 安卓端授权录屏与悬浮窗后开始使用。
-
-只需要放行 TCP 9527、9528。后台与 WSS 使用同一持久化证书。
-反向代理终止 TLS 时会改变安卓看到的证书，不能直接沿用该二维码；默认直接连接服务端 TLS。
-二维码和密码不要公开；证书、配置、密码与数据库均保存在数据目录，不应提交 Git。
-网页提供实时状态、安全调参和维护功能；原安卓悬浮窗调参同样有效，修改自动保存。
-
-## Docker 后台运行
+从 Releases 下载 `cabinet-server-linux-amd64.tar.gz`，上传到服务器。以下在新建的安装目录执行：
 
 ```sh
-cd deploy
-# 先将 Linux 引擎与 NNUE 放到 data/library 下，与上面的目录结构一致。
-CABINET_PUBLIC_URL=wss://服务器IP:9527/ws docker compose up -d --build
+mkdir -p /opt/cabinet
+cd /opt/cabinet
+tar -xzf /你的下载目录/cabinet-server-linux-amd64.tar.gz
+# 把“你的服务器IP”换为手机能访问的公网 IP 或域名。
+CABINET_PUBLIC_URL=wss://你的服务器IP:9527/ws docker compose up -d --build
+cat data/admin-password
 ```
 
-容器默认设置 512MB 内存上限和 1 CPU。服务端会根据该限额计算安全档位，超限设置会被拒绝。
-用 `docker compose logs --tail=100` 查看日志；`docker compose restart` 重启。
-重启策略 `unless-stopped` 保持后台运行，Docker 随系统启动时自动恢复。
-备份整个数据目录，尤其是 `cert/`、配置和管理密码；不要重建证书，否则手机需重新扫码。
+第一次构建只安装运行依赖，不在服务器编译 Go。以后 `docker compose up -d` 继续使用已有镜像。
+为避免每次填写地址，可在解压目录创建 `.env`（不是系统全局环境变量）：
 
-## 验证
+```dotenv
+CABINET_PUBLIC_URL=wss://你的服务器IP:9527/ws
+```
+
+访问 `https://你的服务器IP:9528/`，用户名 **admin**，密码是上面文件内容。
+默认自签证书，首次浏览器提示需核对并信任；后台和 WSS 共用持久化证书。
+不安装引擎也能进入后台，但不能给出引擎分析。
+
+## 首次安装引擎与手机配对
+
+1. 后台“引擎与开局库”→“检查官方更新”→“安装更新”。
+2. 服务端串行流式下载、解压官方 Linux universal 引擎和匹配 NNUE，验证通过后安装并自动重启。
+3. 安装 `cabinet-linux-arm64.apk`，打开“内阁 Linux”→“扫一扫”，扫描后台二维码。
+4. 授权悬浮窗和 MediaProjection 录屏，打开棋盘。Android 14+ 每次新录屏会话需要重新授权。
+5. 不要同时运行原版与新版的悬浮窗，避免互相遮挡；Linux 客户端可与原版并存。
+
+二维码含地址、令牌、证书 SHA-256 指纹，切勿公开。
+直接 TLS 连接默认开箱可用；如果反向代理终止 TLS，手机看到的证书必须与二维码指纹一致，不能直接照搬旧二维码。
+
+不能从 GitHub 下载时，可手动放入匹配的官方 Linux 文件后重启：
+
+- `data/library/engine/pikafish`（可执行，`chmod 755`）。
+- `data/library/nnue/pikafish.nnue`（与引擎同一配套版本）。
+- `data/library/books/*.obk`（可选，自备）。
+
+## 常用运维
 
 ```sh
-go test -timeout 60s ./internal/webadmin ./cmd/cabinet-server
-go test -timeout 60s ./internal/server ./internal/engine ./internal/config ./internal/library ./internal/store
-go vet ./cmd/cabinet-server ./internal/webadmin
+cd /opt/cabinet
+docker compose ps
+docker compose logs --tail=100
+docker compose restart
+docker stats --no-stream
+# 停止服务但保留 data 数据：
+docker compose stop
 ```
 
-软件测试涵盖协议、扫码载荷、管理鉴权、凭据稳定与调参持久化；真机录屏识别仍需安卓手机实测。
+容器 `unless-stopped` 后台常驻，Docker 随系统启动时自动恢复；启动过后不需要保持 SSH 窗口。
+容器默认 512MB / 1 CPU，日志最多 3×10MB。正式程序不依赖桌面和托盘。
 
-## 资源保护与新版后台
+## 算力和内存
 
-服务以宿主机内存和 cgroup v1/v2 内存上限的较小值计算预算，并读取 cgroup v2 CPU 配额。
-Hash 至多使用一半预算，同时为模型和服务保留空间；线程也受 CPU 与内存预算约束。
-例如 512MB 容器最多选择 256MB Hash、1 CPU 配额最多 1 线程。自动档转换成安全值，不再回落到原桌面端的 2GB Hash。
-启动时发现旧配置超过预算会恢复安全档位并保存；手机和网页调参共用同一校验，超限不应用、不落盘。
-原安卓客户端会显示中文资源提示，不触发棋盘识别自愈；手机按钮本地显示可能暂时保留选中的档位，后台显示实际生效值，重连会重新同步。
+新部署默认 Hash 128MB、1 线程、MultiPV 1、思考上限 1000ms。
+网页和手机设置受宿主机/cgroup 配额校验；例如 512MB 容器最多 256MB Hash。
+超限拒绝，Linux 手机客户端会同步实际值；旧客户端可能需重连才回填。
 
-后台提供资源状态、手机连接、调参、OBK 导入启停、官方引擎版本检查与配套更新/回退。
-OBK 单文件最多 64MB；校验表结构后安装，同名更新保留一份备份。库需自行合法获取，没有默认捆绑开局库。
-官方更新串行、流式下载，下载失败保留旧引擎。先停止旧引擎，再以 32MB Hash 验证新版与 NNUE，验证通过后配套替换；保留上一套，可在后台回退。
-自动更新目前支持 Linux x86_64 的官方 universal 配套包，需要 7z/7zz；标准 Docker 镜像已包含解压工具。外网访问 GitHub 不通时会显示失败原因，不修改现有引擎。
+Go 服务软内存预算与引擎 Hash 分开计算，容器硬限额覆盖所有进程；NNUE、线程、开局库和页缓存也占内存。
+完整引擎既有实测：512MB 容器 / 1 CPU / 128MB Hash，总占用约 265–270MB；256MB 初始化测试未通过。
+提高 Hash 会增加分析期间的内存。默认采用按需启动：初次没有任务时不加载引擎，分析结束后空闲 2 分钟退出引擎进程，释放 Hash 和 NNUE；新局面自动唤醒，首步会有重新加载延迟。
+启动参数 `-engine-idle-timeout 30s` 可调整等待时间，`-engine-idle-timeout 0` 可禁用休眠。引擎休眠时网页仍可登录、扫码和保存算力设置。
+如只需最低占用，可降低 Hash 到 32/64MB，棋力与搜索效率会相应变化；实际显示和限制以后台为准。
 
-## 预编译包快速部署
+## 升级与备份
 
-GitHub Actions 的 `linux-server` 工作流会生成 Linux x86_64 预编译包。下载并解压后无需在服务器编译，也无需 Android SDK。
+1. 备份完整 `data/`，尤其 `cert/`、`configs/`、`admin-password`、数据库和自备库。
+2. 保存上一版安装包或镜像，在原目录解压新版程序包，**不要删除 data，也不要创建新数据卷**。
+3. 执行 `docker compose up -d --build`，然后检查状态、二维码地址、手机连接和一次实际分析。
+4. 失败时用上一版包重新构建并启动；数据和配置如有变化，按备份恢复。
+
+示例备份（数据一致性要求高时先停止服务）：
 
 ```sh
-# data/library/engine/pikafish 和 data/library/nnue/pikafish.nnue 先按前文放好。
-sh start.sh -public-url wss://服务器IP:9527/ws
+docker compose stop
+tar -czf cabinet-data-backup.tar.gz data
+docker compose up -d
 ```
 
-启动器会在维护更新退出后自动重新拉起服务，退出启动器时同步关闭子进程。
-也可在解压目录构建预编译容器：
+引擎更新与程序升级不同：网页只更新官方引擎+NNUE，保留上一套可回退，不会自动更新主程序。
+
+## 无 Docker：systemd 后台运行
+
+在 `/opt/cabinet` 解压程序包，安装运行依赖 `ca-certificates`、`libatomic1`、`p7zip-full`（Debian/Ubuntu 名称）。
+将包内 `cabinet-linux.service.example` 的 `SERVER_IP` 替换成实际地址，再安装为 systemd 服务：
 
 ```sh
-docker build -t cabinet-linux:prebuilt .
-docker run -d --name cabinet-linux --restart unless-stopped --memory 512m --cpus 1 \
-  -p 9527:9527 -p 9528:9528 -v "$PWD/data:/data" \
-  cabinet-linux:prebuilt -public-url wss://服务器IP:9527/ws
+sudo cp cabinet-linux.service.example /etc/systemd/system/cabinet-linux.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now cabinet-linux
+sudo journalctl -u cabinet-linux -n 100 --no-pager
+sudo cat /opt/cabinet/data/admin-password
 ```
 
-后台诊断仅保留最近 50 条警告/错误，频繁逐步分析日志不再写出。更新与开局库导入各自只允许一个任务。
+默认 512MB 内存、100% 单核 CPU 配额，退出后自动重启，包含维护更新的正常退出。
+裸进程 `sh start.sh -public-url wss://服务器IP:9527/ws` 适合临时运行；正式常驻请使用 Docker 或 systemd。
 
-## 已验证的运行边界
+## 排障
 
-本次实测：512MB 容器预算、1 CPU、128MB Hash 可完成安卓协议分析与配套更新回退，正常运行占用约 265MB。
-256MB 内存、0.5 CPU 的隔离测试中，当前官方 universal 引擎未能完成初始化；建议为包含本地引擎的部署保留至少 512MB 运行预算。
-预编译包约 9MB，体积不包含约 50MB 的配套 NNUE 和自备开局库。
+- 连接超时：检查安全组和系统防火墙、9527/9528、公网地址；不要求手机和服务器同一 Wi-Fi。
+- 自签证书提示：核对服务证书；不要随意删除 `data/cert/`，删除会要求所有手机重新扫码。
+- 引擎尚未启动：先在后台安装；检查版本与 NNUE 是否配套，诊断中是否有内存或下载错误。
+- 超出预算：先降低 Hash/线程；设置的 Hash 不是进程总内存。
+- GitHub 链接 404：私有仓库无权访问，需有权限账号；项目是否开源取决于仓库可见性设置。
+- APK 不能覆盖旧测试版：旧包是临时测试签名，首次换正式签名需卸载 Linux 测试包再安装、重新扫码；上游原版不受影响。

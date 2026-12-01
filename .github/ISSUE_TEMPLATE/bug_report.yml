@@ -12,7 +12,7 @@ body:
     attributes:
       label: 问题所在端
       options:
-        - 电脑端（cabinet.exe / 控制台）
+        - Linux 服务端（网页后台 / 引擎）
         - 手机端（悬浮窗 / 识别）
         - 双端协同（连接 / 协议 / 建议）
     validations:
@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: 版本
-      description: 手机端"关于"弹窗的版本号，或电脑端控制台"关于"的版本串
+      description: 手机端"关于"弹窗的版本号，或网页后台页尾的版本号
       placeholder: "如 1.1.1 / vc7-20261103"
     validations:
       required: true
@@ -36,4 +36,4 @@ body:
     id: logs
     attributes:
       label: 日志片段（可选，请脱敏）
-      description: 电脑端日志在托盘菜单"打开日志目录"
+      description: 服务端使用 docker compose logs --tail=100；手机首页查看/分享诊断日志
