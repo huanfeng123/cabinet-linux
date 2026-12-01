@@ -1,12 +1,12 @@
 # 贡献指南
 
-感谢关注内阁（Cabinet）。本项目接受贡献，但**贡献政策即边界政策**——
+感谢关注内阁 Linux（Cabinet Linux）。本项目接受贡献，但**贡献政策即边界政策**——
 先读 [DESIGN_BOUNDARIES.md](DESIGN_BOUNDARIES.md)（边界声明，对外口径唯一
 权威），再动手。
 
 ## 项目是什么
 
-手机做"眼睛"（MediaProjection 录屏识别棋盘），电脑做"脑子"（皮卡鱼引擎 +
+手机做"眼睛"（MediaProjection 录屏识别棋盘），Linux 服务器做"脑子"（皮卡鱼引擎 +
 开局库），分析结果以悬浮窗提示给人看。**输出止于人眼，人决定每一步棋**。
 
 ## 永远不接受的内容（PR 负面清单）
@@ -36,9 +36,8 @@
 
 提交前本地全绿：
 
-- **Go 端**：`go test ./...` + `golangci-lint run`（0 issues）；存根文件
-  （`_windows.go` 对）签名逐字对表——本机全绿、CI（ubuntu）炸是最常见事故。
-- **Android 端**：`./gradlew :app:testArmv8DotprodDebugUnitTest`。
+- **Linux Go 端**：`go test -race -timeout 60s ./...` + `go vet ./...`，无需桌面或 CGO。
+- **Android 端**：GitHub Actions 运行单元/界面测试；正式 APK 必须通过固定签名和完整模型验收。
 - 协议改动：跑 `internal/server` 的 golden 锚测试确认帧形态不破。
 - 注释与提交信息用简体中文；代码标识符保持英文。
 
@@ -50,7 +49,7 @@
 
 ## Issue 规范
 
-- 报 bug 请附：平台与版本（APK versionName / exe 版本串）、复现步骤、
+- 报 bug 请附：平台与版本（APK versionName / 网页后台版本号）、复现步骤、
   日志片段（脱敏）；开局库问题请注明库文件名与来源。
 - 不提供"如何改成自动走子""如何绕过检测"的指导；此类请求明确拒绝。
 - 功能建议请说明使用场景；与边界清单冲突的一律不做。

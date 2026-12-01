@@ -441,13 +441,13 @@ func TestServer_StateBroadcast(t *testing.T) {
 }
 
 // startTestServerWithBridge 起带假引擎桥的测试服务器。
-func startTestServerWithBridge(t *testing.T, fb *fakeBridge) (string, func()) {
+func startTestServerWithBridge(t *testing.T, fb EngineBridge) (string, func()) {
 	url, cleanup, _ := startTestServerWithBridgeS(t, fb)
 	return url, cleanup
 }
 
 // startTestServerWithBridgeS 同上，另返回 Server 实例（需要注入回调的测试用）。
-func startTestServerWithBridgeS(t *testing.T, fb *fakeBridge) (string, func(), *Server) {
+func startTestServerWithBridgeS(t *testing.T, fb EngineBridge) (string, func(), *Server) {
 	t.Helper()
 	dir := t.TempDir()
 	cert, err := EnsureCert(dir)

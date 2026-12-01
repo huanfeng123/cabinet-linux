@@ -7,6 +7,9 @@ import (
 
 var errEngineIdle = errors.New("引擎空闲休眠")
 
+// 按需引擎在加载模型期间也保留最新请求。
+func (e *Engine) CanQueuePositions() bool { return e.opts.IdleTimeout > 0 }
+
 // 唤醒信号不携带任务，最新请求仍只存在 pending 槽，避免重复或丢失。
 func (e *Engine) signalWork() {
 	select {

@@ -385,7 +385,7 @@ func (s *Server) handlePosition(c *Conn, m *Position) {
 	// pvOnce>0（单次多线解析）同路直达引擎——库命中（多为主选单条）会让
 	// "三变"拿不到引擎多线候选，语义即失效
 	if m.Force || pvOnce > 0 {
-		if s.eng != nil && s.EngineState() == engine.StateReady {
+		if s.eng != nil && s.acceptsEnginePosition() {
 			c.log.Info("强制重新分析（跳过桔库/沉淀，直接进引擎）", "fen", m.Fen,
 				"force", m.Force, "multi_pv_once", pvOnce)
 			s.requestEngineHistory(m.Fen, c.ID, pvOnce)
@@ -588,7 +588,7 @@ func (s *Server) enginePath(c *Conn, m *Position) {
 		_ = c.Send(Status{frameBase: frame(TypeStatus), Engine: EngineStatus{State: s.EngineState()}})
 		return
 	}
-	if s.EngineState() != engine.StateReady {
+	if !s.acceptsEnginePosition() {
 		// Warn 留痕（2026-11-15 观测补齐：not_ready 分支此前 PC 零日志，只有
 		// 手机端单向报错——排障时 PC 侧无痕）
 		c.log.Warn("引擎未就绪，回 not_ready", "state", s.EngineState(), "fen", m.Fen)
