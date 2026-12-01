@@ -88,6 +88,7 @@ class RemoteAnalysisClientProtocolTest {
         val connectErrors = ConcurrentLinkedQueue<String>()
         val engineStates = ConcurrentLinkedQueue<String>()
         val serverCfgs = ConcurrentLinkedQueue<ServerCfg>()
+        val detailedSettings = ConcurrentLinkedQueue<ServerSettings>()
         val suggestions = ConcurrentLinkedQueue<RemoteSuggestion>()
         val metrics = ConcurrentLinkedQueue<Metric>()
         val settledCount = AtomicInteger()
@@ -96,6 +97,10 @@ class RemoteAnalysisClientProtocolTest {
         override fun onConnectionState(state: RemoteAnalysisClient.ConnectionState) { states.add(state) }
         override fun onConnectError(reason: String) { connectErrors.add(reason) }
         override fun onEngineState(state: String) { engineStates.add(state) }
+        override fun onServerSettings(settings: ServerSettings) {
+            detailedSettings.add(settings)
+            onServerEngineConfig(settings.depth, settings.hashMB, settings.moveTimeMS)
+        }
         override fun onServerEngineConfig(depth: Int, hashMB: Int, movetimeMS: Int?) {
             serverCfgs.add(ServerCfg(depth, hashMB, movetimeMS))
         }
@@ -219,7 +224,8 @@ class RemoteAnalysisClientProtocolTest {
         assertEquals("cabinet-phone", hello.getString("client"))
         // ver 与 BuildConfig.VERSION_NAME 同源（gradle 由 git 标签推导，不手写常量）
         assertEquals(BuildConfig.VERSION_NAME, hello.getString("ver"))
-        assertEquals(1, hello.getJSONArray("caps").length())
+        assertEquals(2, hello.getJSONArray("caps").length())
+        assertEquals("engine-config-v1", hello.getJSONArray("caps").getString(1))
         assertEquals("v1", hello.getJSONArray("caps").getString(0))
         assertEquals("测试机", hello.getString("name"))
         assertEquals("dev-001", hello.getString("devid"))
@@ -290,6 +296,26 @@ class RemoteAnalysisClientProtocolTest {
         assertTrue("错误文案应引导 scheme：${rec.connectErrors.peek()}",
             rec.connectErrors.peek()!!.contains("电脑地址格式非法"))
         assertEquals(RemoteAnalysisClient.ConnectionState.DISCONNECTED, rec.states.last())
+    }
+
+    @Test
+    fun `设置确认回传预算且超限后以服务器实际档位为准`() {
+        val (script, fp) = newTlsServer { send(pcHello()) }
+        val rec = Recorder()
+        client = RemoteAnalysisClient(wssUrl(requireNotNull(server)), token, rec,
+            certFingerprint = fp).also { it.start() }
+        assertTrue(awaitCond { script.received.size >= 2 })
+        script.send("""{"v":1,"t":"welcome","session_id":"test","engine":{"state":"ready","hash_mb":128},"books":[]}""")
+        script.send("""{"v":1,"t":"error","code":"rate_limited","message":"Hash 上限 256MB"}""")
+        script.send("""{"v":1,"t":"engine_config","engine":{"depth":24,"hash_mb":128,"threads":1,"multi_pv":2,"movetime_ms":1000},"limits":{"max_hash_mb":256,"max_threads":1}}""")
+        assertTrue(awaitCond { rec.detailedSettings.isNotEmpty() })
+        val settings = rec.detailedSettings.last()
+        assertEquals(128, settings.hashMB)
+        assertEquals(256, settings.maxHashMB)
+        assertEquals(1, settings.maxThreads)
+        assertEquals(2, settings.multiPV)
+        assertEquals("rate_limited", rec.protoErrors.last().code)
+        assertEquals(RemoteAnalysisClient.ConnectionState.CONNECTED, rec.states.last())
     }
 
     // ==================== §4.3 welcome ====================
