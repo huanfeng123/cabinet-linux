@@ -1,0 +1,85 @@
+name: android-compact
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'phone/**'
+      - '.github/workflows/android-compact.yml'
+      - 'scripts/android-ci-status.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-compact
+  cancel-in-progress: true
+jobs:
+  compact-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 获取并校验完整识别模型
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib,urllib.request
+          request=urllib.request.Request('https://api.github.com/repos/Silva6c/cabinet/releases/tags/assets',headers={'User-Agent':'cabinet-linux'})
+          release=json.load(urllib.request.urlopen(request,timeout=30))
+          assets={x['name']:x for x in release['assets']}
+          targets={'4_v6-0301.onnx':'models','nano_v3-0319.onnx':'models','yolov5n_xq_fp16.tflite':''}
+          for name,folder in targets.items():
+              asset=assets[name]
+              target=pathlib.Path('phone/app/src/main/assets')/folder/name
+              target.parent.mkdir(parents=True,exist_ok=True)
+              with urllib.request.urlopen(asset['browser_download_url'],timeout=120) as src,target.open('wb') as dst:
+                  while chunk:=src.read(65536):dst.write(chunk)
+              assert target.stat().st_size==asset['size'],f'{name} size mismatch'
+              digest=asset.get('digest')
+              if digest:assert 'sha256:'+hashlib.sha256(target.read_bytes()).hexdigest()==digest,f'{name} digest mismatch'
+              print(name,target.stat().st_size,'verified')
+          PY
+      - name: 编译并运行 Android 单元测试
+        working-directory: phone
+        run: bash gradlew :app:testArmv8DotprodDebugUnitTest --no-daemon --console=plain
+      - name: 注入已配置的正式签名（未配置时为测试签名）
+        env:
+          KEYSTORE: ${{ secrets.CABINET_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            mkdir -p "$RUNNER_TEMP/signing"
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing/release.keystore"
+          fi
+      - name: 构建可并存 APK
+        working-directory: phone
+        env:
+          CABINET_STORE_FILE: ${{ runner.temp }}/signing/release.keystore
+          CABINET_STORE_PWD: ${{ secrets.CABINET_STORE_PWD }}
+          CABINET_KEY_PWD: ${{ secrets.CABINET_KEY_PWD }}
+        run: bash gradlew :app:assembleArmv8DotprodRelease -PlinuxClient=true --no-daemon --console=plain
+      - name: 整理 ARM64 手机安装包
+        run: |
+          mkdir -p dist-android
+          cp phone/app/build/outputs/apk/Armv8Dotprod/release/app-Armv8Dotprod-arm64-v8a-release.apk dist-android/cabinet-linux-compact-arm64.apk
+          sha256sum dist-android/*.apk > dist-android/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cabinet-linux-compact-arm64
+          path: dist-android/*
+          retention-days: 14
+      - name: 发布可下载测试包
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-compact-${GITHUB_SHA:0:8}"
+          gh release create "$TAG" dist-android/* --target "$GITHUB_SHA" --prerelease --title "内阁 Linux · 紧凑悬浮窗测试版" --notes "可与原版并存。安装后重新扫码连接。包含完整识别模型；紧凑悬浮窗、Linux 服务端对接和诊断优化。"
+      - name: 保存云端构建结果
+        if: always()
+        env:
+          BUILD_RESULT: ${{ job.status }}
+        run: python3 scripts/android-ci-status.py
