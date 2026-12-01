@@ -142,7 +142,6 @@ class AssistActivity : AppCompatActivity() {
             try {
                 saveScaledBackground(uri)
                 applyBackground()
-        ProjectLinks.attach(this)
                 runOnUiThread {
                     Toast.makeText(this, "主页背景已更新", Toast.LENGTH_SHORT).show()
                 }
@@ -155,9 +154,9 @@ class AssistActivity : AppCompatActivity() {
         }.start()
     }
 
-    /** 应用内扫码连接：扫电脑端"连接二维码"（cabinet://connect?u=…&k=…&f=…）
+    /** 应用内扫码连接：扫服务器端"连接二维码"（cabinet://connect?u=…&k=…&f=…）
      *  自动填入连接参数。免确认直导入（2026-11-15 用户拍板"秒命中"）：用户主动
-     *  开相机对准自家电脑控制台二维码，属可信入口——vc59 红队加的确认框对两
+     *  开相机对准自家服务器控制台二维码，属可信入口——vc59 红队加的确认框对两
      *  入口一律弹出，实测体感"扫码费劲"。唯一例外 = 二维码不带指纹（f 空）而
      *  本地已存非空指纹：静默导入会无告警地清掉指纹锁定（安全降级），此形态
      *  弹一次确认。深链入口不受影响（exported 可被任意应用/网页伪造，确认框
@@ -182,6 +181,7 @@ class AssistActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.assist_activity)
+        ProjectLinks.attach(this)
 
         rowOverlayPerm = findViewById(R.id.btn_overlay_permission)
         rowNotifyPerm = findViewById(R.id.btn_notification_permission)
@@ -218,7 +218,7 @@ class AssistActivity : AppCompatActivity() {
         }
         applyBackground()
 
-        // 电脑连接设置：输入即持久化（识别服务启动时读取并建立 WSS）
+        // 服务器连接设置：输入即持久化（识别服务启动时读取并建立 WSS）
         val cfg = AssistConfig(this)
         etServerUrl = findViewById(R.id.et_server_url)
         etServerToken = findViewById(R.id.et_server_token)
@@ -265,14 +265,14 @@ class AssistActivity : AppCompatActivity() {
             service?.setRecognizerEngine(cfg.recognizerEngine)
         }
 
-        // 引擎线程档：点按循环 0(跟随电脑端)→4→8→12→16→20→24→32→0。
+        // 引擎线程档：点按循环 0(跟随服务器端)→4→8→12→16→20→24→32→0。
         // 皮卡鱼吞吐随线程近线性扩展（13700H 实测：1 线程 81 万 nps → 16 线程 675 万），
-        // 电脑端默认只给逻辑核一半；>0 时连接成功后由服务自动下发，已连接时立即生效
+        // 服务器端默认只给逻辑核一半；>0 时连接成功后由服务自动下发，已连接时立即生效
         val threadSteps = intArrayOf(0, 4, 8, 12, 16, 20, 24, 32)
         val btnThreads = findViewById<Button>(R.id.btn_engine_threads)
         fun renderThreads() {
             val t = cfg.engineThreads
-            btnThreads.text = if (t == 0) "跟随电脑端" else "$t 线程"
+            btnThreads.text = if (t == 0) "跟随服务器端" else "$t 线程"
         }
         btnThreads.setOnClickListener {
             val idx = threadSteps.indexOf(cfg.engineThreads)
@@ -299,7 +299,7 @@ class AssistActivity : AppCompatActivity() {
             projectionLauncher.launch(mpm.createScreenCaptureIntent())
         }
 
-        // 应用内扫码连接：打开相机扫描电脑端控制台显示的连接二维码
+        // 应用内扫码连接：打开相机扫描服务器端控制台显示的连接二维码
         findViewById<Button>(R.id.btn_scan_connect).setOnClickListener {
             val opts = ScanOptions()
             opts.setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -308,7 +308,7 @@ class AssistActivity : AppCompatActivity() {
             // 无法区分"没对准"和"已在解码"——命中音是"扫没扫上"的唯一即时反馈
             opts.setBeepEnabled(true)
             opts.setOrientationLocked(true)
-            // 自定义扫码页：TRY_HARDER + 仅 QR + 连续对焦——扫电脑屏幕二维码
+            // 自定义扫码页：TRY_HARDER + 仅 QR + 连续对焦——扫服务器屏幕二维码
             // （远距/小码/斜角）默认参数单帧识别率低，识别明显偏慢
             opts.setCaptureActivity(QrScanActivity::class.java)
             scanLauncher.launch(opts)
@@ -374,10 +374,10 @@ class AssistActivity : AppCompatActivity() {
      * 配置被破坏，用户需重新扫码）。应用前弹确认：展示目标地址与指纹状态，
      * 取消即丢弃参数。2026-11-15 起仅深链入口必弹；应用内扫码只在"二维码
      * 不带指纹而本地已锁指纹"的降级形态弹（见 scanLauncher）——用户主动扫
-     * 自家电脑属可信入口，秒命中优先。
+     * 自家服务器属可信入口，秒命中优先。
      */
     private fun confirmConnectParams(p: ConnectParams) {
-        val fp = p.fingerprint.ifEmpty { "未锁定（电脑端未启用指纹校验）" }
+        val fp = p.fingerprint.ifEmpty { "未锁定（服务器端未启用指纹校验）" }
         AlertDialog.Builder(this)
             .setTitle("导入连接参数")
             .setMessage(
@@ -398,9 +398,9 @@ class AssistActivity : AppCompatActivity() {
         etServerUrl.setText(p.url)
         etServerToken.setText(p.token)
         etServerFingerprint.setText(p.fingerprint)
-        // 二维码里带指纹（=电脑端启用了锁定）时展开指纹行，否则保持收起
+        // 二维码里带指纹（=服务器端启用了锁定）时展开指纹行，否则保持收起
         if (p.fingerprint.isNotEmpty()) etServerFingerprint.visibility = View.VISIBLE
-        Toast.makeText(this, "已导入电脑连接参数：${p.url}", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "已导入服务器连接参数：${p.url}", Toast.LENGTH_LONG).show()
         // 运行中的识别服务热生效（停旧 client 按新参数重建，录屏/悬浮窗全保留）；
         // 服务未运行时为 null 安全跳过——startCapture 会按当前配置创建
         service?.applyConnection()
@@ -408,7 +408,7 @@ class AssistActivity : AppCompatActivity() {
     }
 
     /**
-     * 测试连接：临时实例化协议客户端，验证"电脑地址/令牌/指纹/防火墙"是否全部
+     * 测试连接：临时实例化协议客户端，验证"服务器地址/令牌/指纹/防火墙"是否全部
      * 正确。此前这些参数要等三步授权全做完才知道对不对（客户端只在录屏启动时
      * 创建），配对失败的用户会把三步授权全白做一遍。收到 welcome 即判成功并
      * 显示 PC 引擎状态；验证完立即 stop，与运行中识别服务的连接完全独立。
@@ -504,7 +504,7 @@ class AssistActivity : AppCompatActivity() {
             .setTitle("关于内阁")
             .setMessage(
                 "内阁（手机端）v${BuildConfig.VERSION_NAME}\n\n" +
-                    "【功能说明】识别其他象棋 App 的画面，分析在电脑端\"内阁\"完成，悬浮窗给出走法建议。本功能只识别、只提示，不会自动走子（无无障碍服务、无点击注入）。\n\n" +
+                    "【功能说明】识别其他象棋 App 的画面，分析在服务器端\"内阁\"完成，悬浮窗给出走法建议。本功能只识别、只提示，不会自动走子（无无障碍服务、无点击注入）。\n\n" +
                     "【自建服务器】${com.cabinet.assist.ProjectInfo.DESCRIPTION}\n\n" +
                     "【连接提示】在网页后台生成配对二维码，使用本应用扫一扫，自动填入服务器地址、令牌和证书指纹。\n\n" +
                     "【使用步骤】① 授予悬浮窗权限 → ② 允许通知 → ③ 授权录屏并启动 → ④ 切到任意象棋 App 对局界面即可——自动找棋盘、自动识别方向，悬浮窗实时给出我方建议。\n\n" +
@@ -674,7 +674,7 @@ class AssistActivity : AppCompatActivity() {
             !running -> "未启动，按下方步骤授权后开始"
             else -> svc!!.getStatusText()
         }
-        tvStateHint.text = if (running) "" else "先扫码配对电脑"
+        tvStateHint.text = if (running) "" else "先扫码配对服务器"
 
         // 卡片 chip：连接态 / 授权态（连接态优先取服务端真实状态）
         val hasConn = etServerUrl.text.isNotBlank() && etServerToken.text.isNotBlank()

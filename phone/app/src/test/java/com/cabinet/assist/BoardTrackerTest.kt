@@ -145,7 +145,7 @@ class BoardTrackerTest {
     @Test
     fun `吃子步确认后走子方正确翻转`() {
         // 回归(2026-10-02):吃子步 movedSide 曾因"移除双色"返回 null,redGo 卡
-        // 旧值,电脑端校验拒收(bad_position),用户被迫点"更新"。现只看新增子
+        // 旧值,服务器端校验拒收(bad_position),用户被迫点"更新"。现只看新增子
         // 阵营,吃子步恒翻转。
         val t = BoardTracker(3)
         val start = AssistBoard.canonicalStart().let {

@@ -24,18 +24,6 @@ val gitCommitCount: Int = runCatching {
     }.standardOutput.asText.get().trim().toInt()
 }.getOrDefault(1)
 
-// versionName = 最近可达 v 标签（新制语义化版本，2026-10-30 起正式版标签为
-// vX.Y.Z）的 git describe 结果，去掉前导 v：release 提交上是 "1.0.0"，标签之后
-// 的开发提交是 "1.0.0-3-gabc1234"（一眼看出是开发构建）。不手写常量——版本号
-// 只由 git 标签派生，避免发布版与包内版本各写各的（2026-10-30 用户点出
-// versionName 仍是 0.1.0 与 v1.0.0 发布不一致的教训）。无 git/无标签回退占位串。
-val gitVersionName: String = runCatching {
-    providers.exec {
-        commandLine("git", "describe", "--tags", "--match", "v*")
-        workingDir = rootDir
-    }.standardOutput.asText.get().trim().removePrefix("v")
-}.getOrDefault("0.1.0-dev")
-
 // 正式签名（2026-10-31 用户拍板方案 A，chess-dike 5fc494a 同款模式）：keystore
 // 本机保管不入 git（根 .gitignore 有 *.jks/*.keystore 兜底），三要素——密钥路径/
 // 存储密码/密钥密码——经 local.properties（本机开发）或同名环境变量（CI 由
@@ -58,18 +46,24 @@ val releaseKeyPwd: String? = signingEnv("CABINET_KEY_PWD")
 val releaseSigningReady: Boolean = releaseStoreFile != null && releaseStorePwd != null &&
     releaseKeyPwd != null && File(releaseStoreFile).isFile
 
+// 正式发布必须使用固定密钥，禁止静默回退临时 debug 签名。
+if (providers.gradleProperty("requireReleaseSigning").orNull == "true") {
+    check(releaseSigningReady) { "正式版缺少固定签名，请配置 CABINET_* Secrets" }
+}
+
 android {
     namespace = "com.cabinet"
     compileSdk = 34
 
     defaultConfig {
-        val linuxClient = providers.gradleProperty("linuxClient").orNull == "true"
-        applicationId = if (linuxClient) "com.cabinet.linux" else "com.cabinet"
-        manifestPlaceholders["cabinetLabel"] = if (linuxClient) "内阁 Linux" else "@string/app_name"
+        applicationId = "com.cabinet.linux"
+        manifestPlaceholders["cabinetLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 34
         versionCode = gitCommitCount
-        versionName = if (linuxClient) "$gitVersionName-linux-compact" else gitVersionName
+        versionName = providers.gradleProperty("releaseVersion").orNull
+            ?: rootDir.parentFile.resolve("VERSION").readText().trim()
+
     }
 
     // 交付变体通道：对齐主工程 Cabinet 交付惯例（assembleArmv8DotprodRelease）。

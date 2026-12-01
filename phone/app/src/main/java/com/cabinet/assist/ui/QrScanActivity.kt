@@ -13,8 +13,8 @@ import com.journeyapps.barcodescanner.ViewfinderView
 import com.journeyapps.barcodescanner.camera.CameraSettings.FocusMode
 
 /**
- * 自定义扫码页（连接电脑配对用）：在 zxing 默认 CaptureActivity 基础上做五点优化——
- * ① 解码 hints 加 TRY_HARDER：电脑屏幕上的二维码常为远距/小尺寸/斜角，默认参数
+ * 自定义扫码页（连接服务器配对用）：在 zxing 默认 CaptureActivity 基础上做五点优化——
+ * ① 解码 hints 加 TRY_HARDER：服务器屏幕上的二维码常为远距/小尺寸/斜角，默认参数
  *    单帧识别率低，多等好几秒才出结果；TRY_HARDER 逐帧更彻底地尝试定位，总体
  *    "对准→出结果"时间显著缩短（单帧略慢，命中更早）。
  * ② 只扫 QR_CODE：POSSIBLE_FORMATS 限定后跳过一维码等无关格式的逐个尝试。

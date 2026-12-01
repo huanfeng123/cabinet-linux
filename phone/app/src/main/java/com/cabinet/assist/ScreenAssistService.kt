@@ -73,7 +73,7 @@ class ScreenAssistService : Service() {
         private const val NOTIF_ID = 1001
         // 多处复用的用户可见文案（单源常量，2026-11-05 文案轮收敛——同文案
         // 此前各散落 2 份，改一处漏一处）
-        private const val MSG_NO_PEER_CONFIG = "未配置电脑地址/令牌\n请在连线页填写后重试"
+        private const val MSG_NO_PEER_CONFIG = "未配置服务器地址/令牌\n请在连线页填写后重试"
         private const val MSG_RECOGNIZING_BOARD = "正在识别棋盘…\n请让棋盘完整无遮挡"
         private const val MSG_TURN_MISMATCH = "轮次可能识别有误\n走一步后自动纠正"
         private const val MIN_FRAME_INTERVAL_MS = 220L
@@ -180,7 +180,7 @@ class ScreenAssistService : Service() {
         }
     }
 
-    /** 电脑端连接态（连线页卡片 chip 展示用；未连接/未配置时 false） */
+    /** 服务器端连接态（连线页卡片 chip 展示用；未连接/未配置时 false） */
     fun isRemoteConnected(): Boolean = remoteConnected
 
     /** 最近一次状态文本（供连线页显示） */
@@ -322,7 +322,7 @@ class ScreenAssistService : Service() {
     @Volatile private var sessionGrid: BoardGrid? = null
 
     /**
-     * 远程分析客户端：分析全部在电脑端"内阁"完成（开局库优先 → 皮卡鱼），
+     * 远程分析客户端：分析全部在服务器端"内阁"完成（开局库优先 → 皮卡鱼），
      * 手机端只上行局面、下行建议。本地引擎/开局库已彻底移除（瘦客户端）。
      */
     // worker 写（applyConnection）/main 读（芯片按钮链）——跨线程可见性纪律
@@ -330,7 +330,7 @@ class ScreenAssistService : Service() {
     @Volatile private var remoteConnected = false
     @Volatile private var pcEngineReady = false
     /** PC 引擎原始状态（offline/loading/ready/error，welcome/status 携带）：
-     *  "电脑引擎准备中…"此前不分状态——PC 未启用引擎（offline）或引擎反复崩溃
+     *  "服务器引擎准备中…"此前不分状态——PC 未启用引擎（offline）或引擎反复崩溃
      *  （error）时用户看到的是永远"准备中"，无法区分正常冷启动与真故障 */
     @Volatile private var pcEngineState = "offline"
     /** 最近一次连接/协议错误（显示于状态栏；连接恢复时清除） */
@@ -769,7 +769,7 @@ class ScreenAssistService : Service() {
         )
         RLog.i(TAG, "capture started: ${w}x$h")
 
-        // 连接电脑端"内阁"（后台准备，不阻塞识别）；未配置地址时状态栏提示
+        // 连接服务器端"内阁"（后台准备，不阻塞识别）；未配置地址时状态栏提示
         if (config.serverUrl.isBlank() || config.serverToken.isBlank()) {
             setStatus(MSG_NO_PEER_CONFIG)
         } else {
@@ -1692,7 +1692,7 @@ class ScreenAssistService : Service() {
         try { MoveChinese.describe(fen, ucci) } catch (e: Exception) { ucci }
 
     /**
-     * 分析调度：把确认局面经 WSS 上行给电脑端"内阁"。
+     * 分析调度：把确认局面经 WSS 上行给服务器端"内阁"。
      * 查开局库/驱动皮卡鱼/结果按 FEN"最新覆盖"过滤全部在 PC 端完成；
      * 我方回合与对方回合都上行。
      * 线程：任意线程可调（体内 post 到 workerHandler 串行执行）——主线程按钮
@@ -1738,7 +1738,7 @@ class ScreenAssistService : Service() {
                 mainHandler.post {
                     setStatus(
                         if (multiPvOnce > 0) "单次三变解析中…\n（『路数』档位不变）"
-                        else "电脑分析中…"
+                        else "服务器分析中…"
                     )
                 }
             }
@@ -1757,19 +1757,19 @@ class ScreenAssistService : Service() {
             remoteConnected = state == RemoteAnalysisClient.ConnectionState.CONNECTED
             mainHandler.post {
                 when (state) {
-                    RemoteAnalysisClient.ConnectionState.CONNECTING -> setStatus("连接电脑中…")
+                    RemoteAnalysisClient.ConnectionState.CONNECTING -> setStatus("连接服务器中…")
                     RemoteAnalysisClient.ConnectionState.CONNECTED -> {
                         remoteErrorText = null
                         remoteErrorIsConn = false
-                        setStatus("已连接电脑")
-                        // 连线页设置的线程档（>0 才下发，0=跟随电脑端）：连接即应用，
+                        setStatus("已连接服务器")
+                        // 连线页设置的线程档（>0 才下发，0=跟随服务器端）：连接即应用，
                         // 释放皮卡鱼算力（PC 默认只给逻辑核一半，追求极限在此调高）
                         if (config.engineThreads > 0) {
                             remote?.sendSetEngine(null, null, threads = config.engineThreads)
                         }
                     }
                     RemoteAnalysisClient.ConnectionState.DISCONNECTED ->
-                        setStatus(remoteErrorText ?: "电脑连接断开，自动重连中…")
+                        setStatus(remoteErrorText ?: "服务器连接断开，自动重连中…")
                 }
                 postRender()
             }
@@ -1783,7 +1783,7 @@ class ScreenAssistService : Service() {
 
         override fun onServerEngineConfig(depth: Int, hashMB: Int, movetimeMS: Int?) {
             // PC 实际算力同步（welcome 携带，2026-10-02）：按钮显示与循环起点改为
-            // PC 真实值——此前显示手机本地默认档，出现"手机 0.25g / 电脑 2048"错位。
+            // PC 真实值——此前显示手机本地默认档，出现"手机 0.25g / 服务器 2048"错位。
             // 只在 PC 报了有效值时覆盖对应档（depth/hash 各自独立，缺省侧保持原样）
             mainHandler.post {
                 if (depth > 0 && config.engineDepth != depth) {
@@ -1848,7 +1848,7 @@ class ScreenAssistService : Service() {
                 RLog.i(TAG, "丢弃迟到建议（fen 已过期）: ${sug.bestMove}")
                 return
             }
-            // 开局库建议不倒退覆盖引擎多线（2026-10-01 用户实测"电脑变招手机没有
+            // 开局库建议不倒退覆盖引擎多线（2026-10-01 用户实测"服务器变招手机没有
             // 跟上"）：同一局面内 PC 因重发被桔库命中短路时，回的单条 book 建议会让
             // 聚合好的 MultiPV 各线候选从界面上消失。局面变化会走 resetSuggestionState
             // 清场，这里的"已有引擎候选"必然属于当前局面——book 只在无引擎候选时显示。
@@ -2036,7 +2036,7 @@ class ScreenAssistService : Service() {
             if (overlayClosed) return
             remoteErrorText = "连接失败：$full"
             remoteErrorIsConn = true
-            mainHandler.post { setStatus("连接电脑失败：$full\n自动重试中…") }
+            mainHandler.post { setStatus("连接服务器失败：$full\n自动重试中…") }
         }
 
         /** 诊断用当前网络简述（WiFi/蜂窝/无网络/未知） */
@@ -2268,7 +2268,7 @@ class ScreenAssistService : Service() {
                 val next = nextStepValue(choices, config.engineHashMB)
                 config.engineHashMB = next
                 remote?.sendSetEngine(null, next)
-                setStatus("电脑引擎 Hash → ${hashShort(next)}\n（已发送，服务器确认后生效）")
+                setStatus("服务器引擎 Hash → ${hashShort(next)}\n（已发送，服务器确认后生效）")
                 postRender()
             }
             OverlayAction.CYCLE_MULTI_PV -> {
@@ -2342,8 +2342,8 @@ class ScreenAssistService : Service() {
                     // 无效），引擎单线才是"路数 ≥2 可解"——提示如实分述，避免误导调参
                     // 守卫双口径与 ONE_SHOT_MULTI_PV 分支同理由（remoteConnected 残留）
                     setStatus(
-                        if (remote == null || !remoteConnected) "未连接电脑，暂无建议"
-                        else "当前只有单一建议\n云库/开局库/残局库命中即单条\n引擎多线需电脑端『变招路数』≥2"
+                        if (remote == null || !remoteConnected) "未连接服务器，暂无建议"
+                        else "当前只有单一建议\n云库/开局库/残局库命中即单条\n引擎多线需服务器端『变招路数』≥2"
                     )
                 }
             }
@@ -2361,7 +2361,7 @@ class ScreenAssistService : Service() {
                 // DISCONNECTED），worker 侧 remote 已 null，纯 remoteConnected
                 // 判断会显示一个不会发生的"解析中"
                 if (remote == null || !remoteConnected) {
-                    setStatus("未连接电脑，无法解析")
+                    setStatus("未连接服务器，无法解析")
                 } else if (currentFen.isEmpty()) {
                     // @Volatile 主线程读（与悔棋/更新按钮读 currentCanonical 同口径）
                     setStatus("尚无确认局面，无法解析")
@@ -2372,7 +2372,7 @@ class ScreenAssistService : Service() {
                     // 展示第一线主选，替代线靠点按/变招查看
                     selectedCandidate = 0
                     scheduleAnalysis(force = true, multiPvOnce = 3)
-                    // 成功提示不在此打：会被 worker 发送后下发的"电脑分析中…"
+                    // 成功提示不在此打：会被 worker 发送后下发的"服务器分析中…"
                     // 毫秒级覆盖（我方回合恒发生）——三变文案由 scheduleAnalysis
                     // 发送路径按 multiPvOnce>0 下发
                 }
@@ -2637,7 +2637,7 @@ class ScreenAssistService : Service() {
 
     /**
      * 连线页线程档变化后立即下发（协议 §4.10 set_engine.threads）。
-     * 0 档（跟随电脑端）也要显式下发 threads=0：PC 端语义为"自动=逻辑核一半"，
+     * 0 档（跟随服务器端）也要显式下发 threads=0：PC 端语义为"自动=逻辑核一半"，
      * 否则此前下发过的线程数会残留在 PC 端，按钮显示与实际算力不符。
      * 未连接时静默丢弃（连接成功回调会对非 0 档补发）。
      */
@@ -2740,7 +2740,7 @@ class ScreenAssistService : Service() {
             paused -> "已停止指导\n点『继续』恢复"
             gameOverText != null -> gameOverText ?: "对局结束"
             remoteErrorText != null -> remoteErrorText ?: "连接异常"
-            !remoteConnected -> if (remote == null) "未配置电脑地址" else "连接电脑中…"
+            !remoteConnected -> if (remote == null) "未配置服务器地址" else "连接服务器中…"
             !pcEngineReady -> pcEngineHeadline(pcEngineState)
             fen.isEmpty() -> getString(R.string.recognizing_status)
             myTurn -> "轮到我方走"
@@ -3184,12 +3184,12 @@ class ScreenAssistService : Service() {
 
     /** PC 引擎三态文案：headline 大字与候选行两处共用（2026-11-05 收敛单源） */
     private fun pcEngineHeadline(state: String?): String = when (state) {
-        "error" -> "电脑引擎异常，重试中…"
-        "offline" -> "电脑端未启用引擎"
-        else -> "电脑引擎准备中…"
+        "error" -> "服务器引擎异常，重试中…"
+        "offline" -> "服务器端未启用引擎"
+        else -> "服务器引擎准备中…"
     }
 
-    /** 数量格式化：M/K 单位缩写（节点/速率显示用，与电脑端控制台同口径） */
+    /** 数量格式化：M/K 单位缩写（节点/速率显示用，与服务器端控制台同口径） */
     private fun fmtCount(n: Long): String = when {
         n >= 10_000_000 -> "%.0fM".format(n / 1_000_000.0)
         n >= 1_000_000 -> "%.1fM".format(n / 1_000_000.0)

@@ -1,6 +1,9 @@
 package com.cabinet.assist.ui
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -24,7 +27,16 @@ object ProjectLinks {
 
     fun open(activity: Activity) {
         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ProjectInfo.URL))) }
-            .onFailure { Toast.makeText(activity, "请在浏览器打开 ${ProjectInfo.URL}", Toast.LENGTH_LONG).show() }
+            .onFailure {
+                AlertDialog.Builder(activity).setTitle("项目主页")
+                    .setMessage("${ProjectInfo.URL}\n\n请用浏览器打开；私有仓库需登录有权限的 GitHub 账号。")
+                    .setNegativeButton("关闭", null)
+                    .setPositiveButton("复制地址") { _, _ ->
+                        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("项目地址", ProjectInfo.URL))
+                        Toast.makeText(activity, "项目地址已复制", Toast.LENGTH_SHORT).show()
+                    }.show()
+            }
     }
 
     private fun diagnostics(activity: Activity) {

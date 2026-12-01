@@ -253,7 +253,7 @@ class RemoteAnalysisClientProtocolTest {
 
     @Test
     fun `指纹锁定证书不匹配时握手层拒绝连接且不上行任何帧`() {
-        // 造"另一台电脑"的证书：期望指纹与服务器实际证书不同——TrustManager 抛
+        // 造"另一台服务器"的证书：期望指纹与服务器实际证书不同——TrustManager 抛
         // CertificateException，TLS 握手失败，ws 升级从未发生
         val (script, _) = newTlsServer() // 服务器不发 hello：本测试到不了协议层
         val decoy = HeldCertificate.Builder().commonName("another-pc").build()
@@ -294,7 +294,7 @@ class RemoteAnalysisClientProtocolTest {
 
         assertTrue(awaitCond { rec.connectErrors.isNotEmpty() })
         assertTrue("错误文案应引导 scheme：${rec.connectErrors.peek()}",
-            rec.connectErrors.peek()!!.contains("电脑地址格式非法"))
+            rec.connectErrors.peek()!!.contains("服务器地址格式非法"))
         assertEquals(RemoteAnalysisClient.ConnectionState.DISCONNECTED, rec.states.last())
     }
 

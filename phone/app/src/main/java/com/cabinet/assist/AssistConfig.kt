@@ -6,12 +6,12 @@ import java.util.UUID
 
 /**
  * 连线功能的持久化配置（SharedPreferences）。
- * 分析在电脑端"内阁"完成：连接地址与令牌在此配置（连线页可编辑）。
+ * 分析在服务器端"内阁"完成：连接地址与令牌在此配置（连线页可编辑）。
  */
 class AssistConfig(context: Context) {
     private val sp = context.getSharedPreferences("assist_settings", Context.MODE_PRIVATE)
 
-    /** 电脑端 WSS 地址，如 wss://192.168.1.10:9527/ws */
+    /** 服务器端 WSS 地址，如 wss://192.168.1.10:9527/ws */
     var serverUrl: String
         get() = sp.getString(KEY_SERVER_URL, "") ?: ""
         set(value) { sp.edit().putString(KEY_SERVER_URL, value.trim()).apply() }
@@ -22,7 +22,7 @@ class AssistConfig(context: Context) {
         set(value) { sp.edit().putString(KEY_SERVER_TOKEN, value.trim()).apply() }
 
     /**
-     * 电脑端证书 SHA-256 指纹（64 位 hex；扫码配对自动填入或手动录入）。
+     * 服务器端证书 SHA-256 指纹（64 位 hex；扫码配对自动填入或手动录入）。
      * 非空时 TLS 握手校验服务器证书指纹，不匹配即断开（防中间人）；
      * 空 = 不校验（联调模式）。大小写与冒号分隔均容忍，统一归一化为小写无分隔。
      */
@@ -147,10 +147,10 @@ class AssistConfig(context: Context) {
         set(value) { sp.edit().putInt(KEY_ENG_HASH, value.coerceIn(32, 10240)).apply() }
 
     /**
-     * 引擎线程档（set_engine 上行 threads；0 = 跟随电脑端，不下发）。
+     * 引擎线程档（set_engine 上行 threads；0 = 跟随服务器端，不下发）。
      * 皮卡鱼搜索吞吐随线程近线性扩展（实测 13700H：1 线程 81 万 nps → 16 线程 675 万），
-     * 电脑端默认只给逻辑核一半（留核给系统与模拟器），追求极限算力时在此调高。
-     * 连接成功后若 >0 自动下发一次；悬浮窗与电脑端面板改动互不覆盖（只在改变时发送）。
+     * 服务器端默认只给逻辑核一半（留核给系统与模拟器），追求极限算力时在此调高。
+     * 连接成功后若 >0 自动下发一次；悬浮窗与服务器端面板改动互不覆盖（只在改变时发送）。
      */
     var engineThreads: Int
         get() = sp.getInt(KEY_ENG_THREADS, 0).coerceIn(0, 64)

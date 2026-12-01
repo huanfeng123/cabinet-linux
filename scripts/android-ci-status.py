@@ -13,7 +13,7 @@ status = {
     "sha": os.environ["GITHUB_SHA"],
     "status": os.environ["BUILD_RESULT"],
     "run_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
-    "release": "android-compact-" + os.environ["GITHUB_SHA"][:8],
+    "release": os.environ.get("GITHUB_REF_NAME", "master"),
 }
 logs = []
 for name in ["android-tests.log", "android-build.log"]:

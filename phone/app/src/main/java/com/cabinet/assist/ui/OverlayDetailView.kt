@@ -38,7 +38,7 @@ class DetailModel(
 
 /**
  * 悬浮窗窗口2（详情）：优势提示大字（红优/黑优，按我方视角着色）
- * + 电脑引擎状态与实时指标（status 帧）+ 建议来源。全区域可拖动。
+ * + 服务器引擎状态与实时指标（status 帧）+ 建议来源。全区域可拖动。
  *
  * 数据同步契约：本窗无独立数据通道，每次主面板刷新（renderOverlay 尾部的
  * updateDetailWindow）都从服务端同一份快照（fen/我方色/最新建议/引擎指标）
@@ -194,7 +194,20 @@ class OverlayDetailView @JvmOverloads constructor(
 
     @Suppress("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            // 根布局没有可点击子节点时仍须接收整段手势。
+            downX = ev.rawX
+            downY = ev.rawY
+            startX = params?.x ?: 0
+            startY = params?.y ?: 0
+            dragging = false
+            return true
+        }
         if (ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            if (!dragging && (abs(ev.rawX - downX) > touchSlop || abs(ev.rawY - downY) > touchSlop)) {
+                dragging = true
+                onDragStateChange?.invoke(true)
+            }
             val p = params
             if (dragging && p != null) {
                 p.x = startX + (ev.rawX - downX).toInt()
@@ -203,6 +216,7 @@ class OverlayDetailView @JvmOverloads constructor(
                 wm?.updateViewLayout(this, p)
                 return true
             }
+            return true
         } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
             if (dragging) {
                 dragging = false

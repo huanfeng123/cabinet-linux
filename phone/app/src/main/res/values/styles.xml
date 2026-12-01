@@ -114,7 +114,7 @@
     </style>
 
     <!-- 主状态大字（HUD 一眼原则：轮到我方走 / 已停止指导 / 连接异常…）；
-         14sp：最长文案"未配置电脑地址"7 字在 114dp 左列不顶满不贴边 -->
+         14sp：最长文案"未配置服务器地址"7 字在 114dp 左列不顶满不贴边 -->
     <style name="OverlayHeadline">
         <item name="android:includeFontPadding">false</item>
         <item name="android:autoSizeTextType">uniform</item>

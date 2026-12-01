@@ -466,7 +466,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:minWidth="0dp"
-                    android:text="跟随电脑端" />
+                    android:text="跟随服务器端" />
             </LinearLayout>
 
             <TextView
@@ -474,7 +474,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="点按调档；连接服务器后自动应用（0=电脑端自动分配，切回即生效）" />
+                android:text="点按调档；连接服务器后自动应用（0=服务器端自动分配，切回即生效）" />
         </LinearLayout>
 
         <!-- ============ 卡片 03：外观与设置 ============ -->

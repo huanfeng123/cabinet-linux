@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">内阁</string>
+    <string name="app_name">内阁 Linux</string>
     <!-- 布局首帧文案与 Kotlin 运行时文案的单源（Kotlin 侧 getString 引用同条，
          改一处两端生效；仅限 xml 与 Kotlin 确需同文案的条目，勿放纯 Kotlin 文案） -->
     <string name="recognizing_status">识别中</string>

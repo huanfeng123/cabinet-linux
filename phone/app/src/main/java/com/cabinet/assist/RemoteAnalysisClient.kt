@@ -18,7 +18,7 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * 远程分析客户端（协议 v1，逐字对应 docs/protocol-v1.md）：
- * 手机端作为瘦客户端，把确认局面经 WSS 上行给电脑端"内阁"，
+ * 手机端作为瘦客户端，把确认局面经 WSS 上行给服务器端"内阁"，
  * 由 PC 并行查开局库/驱动皮卡鱼，回 suggestion（红方视角分数）与 status。
  *
  * 协议要点（§3 握手钉死，PC 先发 hello）：
@@ -66,7 +66,7 @@ class RemoteAnalysisClient(
         fun onConnectionState(state: ConnectionState)
         /**
          * 连接失败原因（onFailure 分类，中文可读；重连期间每次失败都会回调）。
-         * 真机排障关键：超时≈IP 不可达/防火墙拦截，拒绝≈电脑未启动或端口错。
+         * 真机排障关键：超时≈IP 不可达/防火墙拦截，拒绝≈服务器未启动或端口错。
          */
         fun onConnectError(reason: String)
         /** PC 引擎状态（welcome / status 携带）：offline/loading/ready/error */
@@ -74,7 +74,7 @@ class RemoteAnalysisClient(
         /**
          * PC 引擎实际算力（welcome 携带，协议 §4.3）：depth/hashMB 均 >0 时回调。
          * 手机端算力按钮的显示与循环起点据此与 PC 对齐（此前显示本地默认档，
-         * 出现"手机 0.25g / 电脑 2048"的脱节——2026-10-02 用户反馈）。
+         * 出现"手机 0.25g / 服务器 2048"的脱节——2026-10-02 用户反馈）。
          */
         fun onServerEngineConfig(depth: Int, hashMB: Int, movetimeMS: Int?)
         fun onServerSettings(settings: ServerSettings) {
@@ -197,7 +197,7 @@ class RemoteAnalysisClient(
                             val got = sha256Hex(chain[0].encoded)
                             if (got != fp) {
                                 throw java.security.cert.CertificateException(
-                                    "证书指纹不匹配（期望 $fp，实际 $got）——连接可能被劫持，或电脑端重签过证书")
+                                    "证书指纹不匹配（期望 $fp，实际 $got）——连接可能被劫持，或服务器端重签过证书")
                             }
                         }
                         override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
@@ -385,7 +385,7 @@ class RemoteAnalysisClient(
             // 文案只指 wss（2026-11-14 红队第二轮）：targetSdk 34 起 cleartext
             // 默认禁用，ws:// 明文地址永不可用——引导用户填 ws:// 会造成"按提示
             // 配置却永远连不上"的排障死胡同
-            listener.onConnectError("电脑地址格式非法（应以 wss:// 开头，本应用不支持 ws:// 明文连接）——请检查后重试")
+            listener.onConnectError("服务器地址格式非法（应以 wss:// 开头，本应用不支持 ws:// 明文连接）——请检查后重试")
             return
         }
         val newWs = client.newWebSocket(req, object : WebSocketListener() {
@@ -449,27 +449,27 @@ class RemoteAnalysisClient(
      */
     private fun describeConnectFailure(t: Throwable): String = when (t) {
         is java.net.SocketTimeoutException ->
-            "连接超时（IP 不可达，或电脑防火墙未放行 $PORT_HINT）"
+            "连接超时（IP 不可达，或服务器防火墙未放行 $PORT_HINT）"
         is java.net.ConnectException ->
-            "连接被拒绝（电脑端未启动，或地址/端口不对）"
+            "连接被拒绝（服务器端未启动，或地址/端口不对）"
         // SSLHandshakeException 是 SSLException 子类，必须在前：release 包未配
         // 指纹时走系统标准 TLS 校验（2026-10-31 起 trust-all 已收口），自签证书
         // 无系统信任锚必然在此失败——文案要引导配对，而不是泛泛的"握手失败"
         is javax.net.ssl.SSLHandshakeException ->
-            "TLS 证书校验未通过（自签证书需先配对）——请在电脑端\"②连接\"区扫码配对后再连"
+            "TLS 证书校验未通过（自签证书需先配对）——请在服务器端\"②连接\"区扫码配对后再连"
         // SSLPeerUnverifiedException 是 SSLException 子类，必须在前：
         // 指纹锁定校验失败时 OkHttp 抛此异常，要给出区别于一般 TLS 错误的指引
         is javax.net.ssl.SSLPeerUnverifiedException ->
             if (t.message?.contains("指纹") == true)
-                "证书指纹不匹配（连接可能被劫持，或电脑端重签过证书）——核对电脑端\"②连接\"区指纹，或在电脑端重新扫码"
+                "证书指纹不匹配（连接可能被劫持，或服务器端重签过证书）——核对服务器端\"②连接\"区指纹，或在服务器端重新扫码"
             else
                 "TLS 对端校验失败（${t.message ?: "未知错误"}）"
         is javax.net.ssl.SSLException ->
             "TLS 握手失败（${t.message ?: "证书异常"}）"
         is java.net.UnknownHostException ->
-            "地址无法解析（检查电脑地址格式）"
+            "地址无法解析（检查服务器地址格式）"
         is java.net.SocketException ->
-            "网络不可达（手机与电脑是否在同一 WiFi 网段？）"
+            "网络不可达（手机与服务器是否在可以访问服务器公网地址？）"
         else -> "连接失败（${t.javaClass.simpleName}: ${t.message ?: "未知错误"}）"
     }
 
